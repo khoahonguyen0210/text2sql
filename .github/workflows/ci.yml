@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
-        run: uv sync --locked --extra model --extra serve --extra dev --extra postgres
+        run: uv sync --locked --extra model --extra serve --extra dev --extra postgres --extra mcp
       - name: Fetch the pinned evaluator
         run: uv run python scripts/fetch_evaluator.py
       - name: Lint

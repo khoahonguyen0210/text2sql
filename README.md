@@ -13,6 +13,7 @@
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP_tool-000000)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
 ![Kaggle](https://img.shields.io/badge/Kaggle_T4_GPU-20BEFF?logo=kaggle&logoColor=white)
 ![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)
@@ -47,6 +48,7 @@ The project uses [Spider 1.0](https://yale-lily.github.io/spider), a public benc
 - **Traceable runs** — Every run saves a manifest with the model revision, prompt hash, data hashes, settings, hardware, and timings.
 - **Error analysis** — Wrong answers are labeled by error type, such as a wrong column or a wrong table, and two runs are compared question by question.
 - **Safe SQL only** — The API accepts exactly one read-only `SELECT`, opens databases in read-only mode, and stops slow queries.
+- **A tool for AI agents** — An MCP tool, `generate_sql`, lets an AI agent ask for SQL. It returns the SQL and its safety check but never runs it, so the agent has to read the SQL first.
 - **Safe SQL on PostgreSQL too** — A second check, built on PostgreSQL's own parser, allows only plain `SELECT` statements. It was tested against PostgreSQL itself on 11,312 queries.
 
 ## How It Works
@@ -67,7 +69,7 @@ flowchart LR
 4. **The answers are scored.** The official evaluator runs each query and compares its rows with the rows of the gold query. Scoring runs on a CPU, so no GPU is needed.
 5. **The errors are studied.** Each wrong answer gets an error label, and the base and fine-tuned runs are compared question by question.
 
-The API uses the same prompt as the evaluation. You pick a database and ask a question, the model writes the SQL, and the SQL is checked before it can run on a read-only copy of the database.
+The API uses the same prompt as the evaluation. You pick a database and ask a question, the model writes the SQL, and the SQL is checked before it can run on a read-only copy of the database. AI agents can use the same model through the MCP tool, which only writes SQL.
 
 ## Results
 
@@ -135,6 +137,7 @@ Grouping and nested queries got slightly worse. The labels come from simple rule
 | Evaluation | Official Spider evaluator, test-suite databases, NLTK | Computes EX, TS, and EM |
 | SQL safety | sqlglot, pglast, SQLite (read-only), PostgreSQL 18 in Docker | Allows only one read-only `SELECT` |
 | API and demo | FastAPI, Pydantic, Uvicorn, HTML, CSS, JavaScript | Serves the model and the demo page |
+| Agent tool | MCP Python SDK | Lets AI agents ask for SQL without running it |
 | Quality | GitHub Actions, pytest, Ruff, uv | Tests and linting on every push |
 
 ## Data
@@ -237,7 +240,7 @@ cd text2sql
 ### 2. Install the packages
 
 ```bash
-uv sync --extra model --extra serve --extra dev --extra postgres
+uv sync --extra model --extra serve --extra dev --extra postgres --extra mcp
 uv run python scripts/fetch_evaluator.py
 ```
 
@@ -289,7 +292,7 @@ uv run python scripts/check_harness.py
 uv run python scripts/bench_api.py
 ```
 
-There are 171 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
+There are 180 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
 
 ## API
 
@@ -302,6 +305,31 @@ There are 171 tests. They use small built-in databases, so they need no Spider d
 | POST | `/v1/run-sql` | Run one read-only `SELECT` and return up to 100 rows |
 
 Full details are at http://127.0.0.1:8000/docs while the API is running.
+
+## MCP Tool
+
+The model is also available to AI agents through the [Model Context Protocol](https://modelcontextprotocol.io/) (MCP). The server has one tool:
+
+| Tool | Input | Output |
+|---|---|---|
+| `generate_sql` | A question (1 to 500 characters) and the name of one of the 20 dev databases | The SQL, its safety check, the model details, and `"executed": false` |
+
+The tool never runs SQL. It does not import any code that opens a database, and a test checks this. Unknown database names and questions that are too long are rejected before the model loads. To use it, add the server to your MCP client's settings:
+
+```json
+{
+  "mcpServers": {
+    "text2sql": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/text2sql", "python", "-m", "text2sql.serving.mcp_tool"]
+    }
+  }
+}
+```
+
+Add `"--base"` to the end of `args` to use the base model. The model loads on the first call, which takes about 40 seconds on a CPU.
+
+`scripts/mcp_demo.py` is a small example agent. It starts the tool, asks two questions, reads each SQL, and runs it itself on a read-only copy of the database. Its record is in [`mcp_demo.json`](results/mcp_demo.json): the tool returned `"executed": false` both times, and the agent's read-only runs returned 6 singers and 10 countries.
 
 ## Configuration
 
@@ -322,7 +350,7 @@ Each run reads one settings file, and its manifest records which file it used.
 src/text2sql/data/        Spider loading, schema text, and training data
 src/text2sql/models/      Prompt, model loading, training, and generation
 src/text2sql/evaluation/  Official evaluator wrapper, SQL extraction, and error labels
-src/text2sql/serving/     FastAPI app and demo page
+src/text2sql/serving/     FastAPI app, demo page, and MCP tool
 src/text2sql/pgfuzz/      PostgreSQL test database and test queries
 scripts/                  Data, training, generation, scoring, and analysis steps
 configs/                  Settings for each run and for the API
@@ -342,7 +370,7 @@ docs/images/              README images
 
 ## Security
 
-The API has no user login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts. Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
+The API has no user login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts. Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. The MCP tool talks only to the program that starts it, through standard input and output, and it never runs SQL. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
 
 ## Author
 

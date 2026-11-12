@@ -1,0 +1,103 @@
+{
+  "generated_at": "2026-11-12T23:18:25Z",
+  "tools": [
+    "generate_sql"
+  ],
+  "steps": [
+    {
+      "db_id": "concert_singer",
+      "question": "How many singers do we have?",
+      "tool_result": {
+        "db_id": "concert_singer",
+        "sql": "SELECT count(*) FROM singer",
+        "status": "ok",
+        "safety": {
+          "ok": true,
+          "reason": ""
+        },
+        "executed": false,
+        "model": {
+          "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+          "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+          "adapter": "adapter",
+          "prompt_version": "v1"
+        },
+        "latency_ms": 21951.7,
+        "prompt_tokens": 248,
+        "completion_tokens": 6
+      },
+      "agent_run": {
+        "status": "ok",
+        "columns": [
+          "count(*)"
+        ],
+        "rows": [
+          [
+            6
+          ]
+        ]
+      }
+    },
+    {
+      "db_id": "world_1",
+      "question": "What are the names of the countries in Asia with more than 50 million people?",
+      "tool_result": {
+        "db_id": "world_1",
+        "sql": "SELECT Name FROM country WHERE Population > 50000000 AND Continent = 'Asia'",
+        "status": "ok",
+        "safety": {
+          "ok": true,
+          "reason": ""
+        },
+        "executed": false,
+        "model": {
+          "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+          "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+          "adapter": "adapter",
+          "prompt_version": "v1"
+        },
+        "latency_ms": 31388.4,
+        "prompt_tokens": 252,
+        "completion_tokens": 23
+      },
+      "agent_run": {
+        "status": "ok",
+        "columns": [
+          "Name"
+        ],
+        "rows": [
+          [
+            "Bangladesh"
+          ],
+          [
+            "China"
+          ],
+          [
+            "Indonesia"
+          ],
+          [
+            "India"
+          ],
+          [
+            "Iran"
+          ],
+          [
+            "Japan"
+          ],
+          [
+            "Pakistan"
+          ],
+          [
+            "Philippines"
+          ],
+          [
+            "Thailand"
+          ],
+          [
+            "Turkey"
+          ]
+        ]
+      }
+    }
+  ]
+}
