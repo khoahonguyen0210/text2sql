@@ -1,0 +1,133 @@
+{
+  "created_at": "2026-10-15T23:52:33Z",
+  "transform_version": "1",
+  "code": {
+    "commit": "c8697d6daca2f6c8b0c540c1869bd05c0085b53e",
+    "dirty": true
+  },
+  "source": {
+    "dataset": "Spider 1.0",
+    "license": "CC BY-SA 4.0",
+    "url": "https://drive.google.com/file/d/1403EGqzIDoHMdQF4c9Bkyl7dZLZ5Wt6J/view",
+    "zip_name": "spider_data.zip",
+    "zip_sha256": "00636695dabed6b5f4b8328a16b13e069a2f16591d5efcce57660669c85b121b",
+    "unpacked_at": "2026-10-15T23:50:20Z",
+    "files_sha256": {
+      "train_spider.json": "c43d0d72e59e1a9e1a60837da9bf70d5a6277226bdb7f634d544f380646f527a",
+      "train_others.json": "7adb04af470b3c9be653504e03c9a36c1b963a861f308ecf25d436472284e10f",
+      "dev.json": "30d64a3fccde493226df79687aed9e4a1c0129525baf44f29c0573d914d758a4",
+      "tables.json": "61bb20aa401f03164e2d7f3b16509b7b5f79cc9c943ca7bd159046df1159e2ed",
+      "dev_gold.sql": "0b14e99791ebc59741608e68d1d73a6dbb75556c435faa3f4dce816b90c96661"
+    },
+    "record_counts": {
+      "train_spider.json": 7000,
+      "train_others.json": 1659,
+      "dev.json": 1034,
+      "tables.json": 166
+    },
+    "database_count": 166,
+    "testsuite": {
+      "url": "https://drive.google.com/file/d/1mkCx2GOFIqNesD4y8TDAO1yX1QZORP5w/view",
+      "zip_sha256": "9ec24ea8debc6bd04abfe137b5f1a739b5a8836f32c0464e4dfc94eb7f41da96",
+      "sqlite_files": 695,
+      "database_folders": 20,
+      "missing_dev_databases": []
+    }
+  },
+  "inputs_sha256": {
+    "train_spider.json": "c43d0d72e59e1a9e1a60837da9bf70d5a6277226bdb7f634d544f380646f527a",
+    "train_others.json": "7adb04af470b3c9be653504e03c9a36c1b963a861f308ecf25d436472284e10f",
+    "dev.json": "30d64a3fccde493226df79687aed9e4a1c0129525baf44f29c0573d914d758a4",
+    "tables.json": "61bb20aa401f03164e2d7f3b16509b7b5f79cc9c943ca7bd159046df1159e2ed"
+  },
+  "steps": {
+    "train_loaded": 8659,
+    "dedupe": {
+      "before": 8659,
+      "after": 8617,
+      "exact_duplicates_removed": 42,
+      "same_question_different_sql": 1,
+      "same_sql_different_question": 3221
+    },
+    "removed_cross_split_pairs": 2,
+    "train_final": 8615,
+    "dev_questions": 1034
+  },
+  "split_ids": {
+    "train_first": "train-00000",
+    "train_last": "train-08658",
+    "dev_first": "dev-00000",
+    "dev_last": "dev-01033"
+  },
+  "databases": {
+    "train": 146,
+    "dev": 20
+  },
+  "leakage_audit": {
+    "shared_databases": [],
+    "train_sql_equal_to_a_dev_sql": 10,
+    "train_question_equal_to_a_dev_question": 7,
+    "train_question_and_sql_equal_to_a_dev_pair": 2,
+    "examples_sql_overlap": [
+      "SELECT count(*) FROM Employee",
+      "SELECT count(*) FROM Employee",
+      "SELECT count(*) FROM employee",
+      "SELECT count(*) FROM employee",
+      "SELECT count(*) FROM COURSES",
+      "SELECT count(*) FROM COURSES",
+      "SELECT count(*) FROM Documents",
+      "SELECT count(*) FROM Documents",
+      "SELECT count(*) FROM airlines",
+      "SELECT count(*) FROM airlines"
+    ],
+    "examples_question_overlap": [
+      "How many flights do we have?",
+      "How many players are from each country?",
+      "How many players are there?",
+      "Count the number of documents.",
+      "How many employees are there?",
+      "What is the total number of airlines?",
+      "how many states are there"
+    ],
+    "removed_ids": [
+      "train-06400",
+      "train-06808"
+    ]
+  },
+  "token_lengths": {
+    "prompt": {
+      "version": "v1",
+      "schema_style": "ddl",
+      "include_foreign_keys": true,
+      "hash": "9509d91ab66deabd"
+    },
+    "tokenizer": "Qwen/Qwen2.5-Coder-1.5B-Instruct@2e1fd397ee46",
+    "train_prompt_plus_target": {
+      "count": 8615,
+      "min": 114,
+      "p50": 366,
+      "p90": 700,
+      "p95": 898,
+      "p99": 1303,
+      "max": 2221
+    },
+    "dev_prompt": {
+      "count": 1034,
+      "min": 146,
+      "p50": 252,
+      "p90": 518,
+      "p95": 675,
+      "p99": 684,
+      "max": 697
+    }
+  },
+  "outputs_sha256": {
+    "train.jsonl": "2c1b4faff229b9ad3c69cd83c12779df3e82864bb5acf89cccf14e0961ee82de",
+    "dev_questions.jsonl": "7ec43dc910146196d03bdd10b7429d5b98ce12eaeae290fe738f3c4162cd47dc"
+  },
+  "notes": [
+    "dev_questions.jsonl has no gold SQL, so generation never sees it.",
+    "Dedupe removes only exact repeats of (db_id, question, SQL).",
+    "Train rows whose question and SQL both equal a dev pair are removed."
+  ]
+}

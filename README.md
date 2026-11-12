@@ -179,6 +179,8 @@ The answer has the SQL, its safety check, and how long it took (part of a real r
 | Left out because they are longer than 1,536 tokens | 82 |
 | Used in training | **8,533** |
 
+The leak check also counted 10 training queries and 7 training questions that match a dev query or a dev question. Training and dev use different databases, so a short query such as `SELECT count(*) FROM employee` asks about different data, and these rows were kept. Only the 2 rows where both the question and the SQL match were removed. The full record, with hashes and counts for each step, is in [`data_manifest.json`](results/data_manifest.json).
+
 ## SQL Safety
 
 SQL from the model or from a user must pass every check before it runs:

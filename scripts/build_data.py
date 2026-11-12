@@ -15,7 +15,7 @@ from text2sql.data.build import (
 from text2sql.data.spider import get_schema, load_examples, load_schemas
 from text2sql.manifest import git_state, read_json, sha256_file, utc_now, write_json
 from text2sql.models.prompt import PromptConfig, build_messages
-from text2sql.paths import PROCESSED_DIR, SPIDER_DIR
+from text2sql.paths import PROCESSED_DIR, RESULTS_DIR, SPIDER_DIR
 
 MODEL_ID = "Qwen/Qwen2.5-Coder-1.5B-Instruct"
 MODEL_REVISION = "2e1fd397ee46e1388853d2af2c993145b0f1098a"
@@ -108,6 +108,7 @@ def main() -> None:
         ],
     }
     write_json(PROCESSED_DIR / "manifest.json", manifest)
+    write_json(RESULTS_DIR / "data_manifest.json", manifest)
     print(json.dumps(manifest["steps"], indent=2))
     print(json.dumps({k: v for k, v in audit.items() if not k.startswith("examples")}, indent=2))
     if lengths:
