@@ -21,6 +21,7 @@ _FORBIDDEN_FUNCTIONS = {"load_extension", "readfile", "writefile", "edit", "fts3
 class SafetyResult:
     ok: bool
     reason: str = ""
+    detail: str = ""
 
 
 def check_sql(sql: str) -> SafetyResult:
