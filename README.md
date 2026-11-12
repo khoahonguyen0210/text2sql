@@ -11,6 +11,8 @@
 ![PEFT](https://img.shields.io/badge/PEFT_QLoRA-FFD21E?logo=huggingface&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
 ![Kaggle](https://img.shields.io/badge/Kaggle_T4_GPU-20BEFF?logo=kaggle&logoColor=white)
 ![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)
@@ -45,6 +47,7 @@ The project uses [Spider 1.0](https://yale-lily.github.io/spider), a public benc
 - **Traceable runs** — Every run saves a manifest with the model revision, prompt hash, data hashes, settings, hardware, and timings.
 - **Error analysis** — Wrong answers are labeled by error type, such as a wrong column or a wrong table, and two runs are compared question by question.
 - **Safe SQL only** — The API accepts exactly one read-only `SELECT`, opens databases in read-only mode, and stops slow queries.
+- **Safe SQL on PostgreSQL too** — A second check, built on PostgreSQL's own parser, allows only plain `SELECT` statements. It was tested against PostgreSQL itself on 11,312 queries.
 
 ## How It Works
 
@@ -93,6 +96,7 @@ The model is scored on the Spider 1.0 dev set: 1,034 questions on 20 databases t
 | Training | **2.1 hours** on one T4 GPU, at most **12.1 GB** of GPU memory |
 | Scoring check | Gold SQL scored **100%**, and every result matched the official tool |
 | API on a laptop CPU | **22.7 s** median and **57.2 s** p95 per request, **0** of 100 failed |
+| PostgreSQL safety check | **11,312** queries tested, **0** writes and **0** unlisted functions allowed |
 
 These are dev scores, because the Spider test set is not public. Each setting was trained once, so small differences, such as rank 8 against rank 16, are not meaningful. The final checkpoint was always used, a rule set before training, so the dev set never chose a model. All predictions, scores, and manifests are in [`results/`](results/).
 
@@ -129,7 +133,7 @@ Grouping and nested queries got slightly worse. The labels come from simple rule
 | Model | Qwen2.5-Coder-1.5B-Instruct, PyTorch, Transformers | Writes SQL from a question and a schema |
 | Fine-tuning | PEFT (LoRA), bitsandbytes (4-bit), Kaggle T4 GPU | Trains a small adapter at low cost |
 | Evaluation | Official Spider evaluator, test-suite databases, NLTK | Computes EX, TS, and EM |
-| SQL safety | sqlglot, SQLite (read-only) | Allows only one read-only `SELECT` |
+| SQL safety | sqlglot, pglast, SQLite (read-only), PostgreSQL 18 in Docker | Allows only one read-only `SELECT` |
 | API and demo | FastAPI, Pydantic, Uvicorn, HTML, CSS, JavaScript | Serves the model and the demo page |
 | Quality | GitHub Actions, pytest, Ruff, uv | Tests and linting on every push |
 
@@ -182,6 +186,27 @@ SQL from the model or from a user must pass every check before it runs:
 - **Time and size limits** — Queries stop after 5 seconds and return at most 100 rows. Requests are limited in size and rate.
 - **Nothing runs by itself** — Writing SQL and running SQL are two separate requests, so you can read the SQL before it runs.
 
+### PostgreSQL
+
+The project also has a safety check for PostgreSQL, built on [pglast](https://github.com/lelit/pglast), which uses PostgreSQL's own parser. It lists what is allowed and rejects everything else:
+
+- **Only plain `SELECT`** — Joins, subqueries, `GROUP BY`, `ORDER BY`, `LIMIT`, `CASE`, and `WITH` without `RECURSIVE`. No `SELECT INTO` and no `FOR UPDATE`.
+- **Only listed functions** — 35 common functions, such as `count`, `avg`, `lower`, and `round`.
+- **Only this database's tables** — No other schemas and no system tables.
+- **Checked again by PostgreSQL** — The query runs in a read-only transaction, as a role that can only read, through a cursor that accepts one query and never a write. It stops after 5 seconds and returns at most 100 rows.
+
+The check was tested against PostgreSQL 18 itself. A test database in Docker holds empty copies of all 166 Spider databases. Every query goes to the check and to PostgreSQL, which runs it in a read-only transaction and reports, through `EXPLAIN`, which functions the query calls.
+
+| Queries | Count | What happened |
+|---|---|---|
+| Spider gold SQL, translated to PostgreSQL | 5,280 | 4,608 ran and were allowed. None that ran was rejected. |
+| SQL from the four saved model runs | 1,547 | 996 ran and were allowed. None that ran was rejected. |
+| Gold SQL with other spacing, case, and comments | 1,000 | 877 ran and were allowed. None that ran was rejected. |
+| Common statements, such as `INSERT`, `COPY`, and `SET`, on sampled tables | 1,120 | All 460 writes were rejected. |
+| Every built-in PostgreSQL function, called once | 2,365 | Only calls to listed functions were allowed. |
+
+The other Spider queries failed in PostgreSQL for reasons that have nothing to do with safety, mostly because SQLite is less strict about `GROUP BY` and types. The full summary is in [`project.json`](results/guardfuzz/project.json).
+
 ## Checking the Scores
 
 The saved predictions can be scored again on any computer, without a GPU. This takes about 3 minutes on a laptop CPU:
@@ -200,6 +225,7 @@ Add `--db-set testsuite` for the TS score. A rescore of the saved fine-tuned run
 - About 10 GB of free disk space for the packages, the data, the test-suite databases, and the model
 - About 8 GB of memory to run the model on a CPU
 - A free [Kaggle](https://www.kaggle.com/) account, only if you want to train the model yourself
+- [Docker](https://www.docker.com/), only if you want to test the PostgreSQL check
 
 ### 1. Clone the repository
 
@@ -211,7 +237,7 @@ cd text2sql
 ### 2. Install the packages
 
 ```bash
-uv sync --extra model --extra serve --extra dev
+uv sync --extra model --extra serve --extra dev --extra postgres
 uv run python scripts/fetch_evaluator.py
 ```
 
@@ -244,6 +270,16 @@ uv run python scripts/kaggle_bundle.py --user <your-kaggle-name>
 
 This packs the code and data into a private Kaggle dataset, with one notebook folder per run, in `kaggle/bundle/`. Upload them with the Kaggle CLI, run the `qlora` notebook (about 2 hours), and download its output. Then score the run with `scripts/score.py`, and collect it into `results/` with `scripts/collect_results.py`.
 
+### 6. Test the PostgreSQL check (optional)
+
+```bash
+uv run python scripts/pgfuzz_db.py up
+uv run python scripts/guard_fuzz.py
+uv run python scripts/pgfuzz_db.py down
+```
+
+`up` starts PostgreSQL 18 in Docker, reachable only from `127.0.0.1`, with new random passwords and empty copies of the 166 Spider databases. The test takes about 5 minutes and saves its summary in `results/guardfuzz/project.json`. `down` deletes the container and its data.
+
 ## Testing
 
 ```bash
@@ -253,7 +289,7 @@ uv run python scripts/check_harness.py
 uv run python scripts/bench_api.py
 ```
 
-There are 111 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
+There are 171 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
 
 ## API
 
@@ -278,6 +314,7 @@ Each run reads one settings file, and its manifest records which file it used.
 | `configs/qlora.toml` | QLoRA training with rank 16 |
 | `configs/qlora_r8.toml` | QLoRA training with rank 8 |
 | `configs/serve.toml` | API settings: model, adapter path, databases, and limits |
+| `configs/pgfuzz.toml` | PostgreSQL test database: image, port, roles, and limits |
 
 ## Project Structure
 
@@ -286,6 +323,7 @@ src/text2sql/data/        Spider loading, schema text, and training data
 src/text2sql/models/      Prompt, model loading, training, and generation
 src/text2sql/evaluation/  Official evaluator wrapper, SQL extraction, and error labels
 src/text2sql/serving/     FastAPI app and demo page
+src/text2sql/pgfuzz/      PostgreSQL test database and test queries
 scripts/                  Data, training, generation, scoring, and analysis steps
 configs/                  Settings for each run and for the API
 kaggle/                   Kaggle notebook entry point
@@ -300,10 +338,11 @@ docs/images/              README images
 - The model only sees the schema, not the data, so it can guess wrong filter values.
 - The API serves one request at a time, and it is slow on a CPU. Latency was measured on one laptop (Intel i7-1260P, plugged in, Windows power mode "Best performance"), not on a GPU.
 - The adapter weights are not stored here, so the fine-tuned model must be trained again to serve it.
+- The PostgreSQL check was tested on empty tables with one PostgreSQL version (18.6). The API and demo page still use SQLite.
 
 ## Security
 
-The API has no user login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts. Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository.
+The API has no user login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts. Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
 
 ## Author
 

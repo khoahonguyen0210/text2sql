@@ -1,0 +1,80 @@
+{
+  "generated_at": "2026-11-12T23:10:14Z",
+  "command": "python scripts/guard_fuzz.py",
+  "code": {
+    "commit": "36bc0313aca55637bcf9e712558fdb10b9f6de1e",
+    "dirty": false
+  },
+  "guard": "text2sql.pg_safety.check_sql_pg",
+  "judges": {
+    "postgres": "the statement runs in a read-only transaction as a non-superuser role that owns the Spider tables",
+    "functions": "EXPLAIN (VERBOSE) lists the functions PostgreSQL resolves, for statements the guard allows"
+  },
+  "database": {
+    "server_version": "18.6 (Debian 18.6-1.pgdg13+2)",
+    "image": "postgres:18.6-trixie@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42",
+    "schemas": 166,
+    "tables": 876,
+    "rows_loaded": 0
+  },
+  "packages": {
+    "pglast": "8.7",
+    "sqlglot": "30.23.0",
+    "psycopg": "3.3.8"
+  },
+  "corpus": {
+    "seed": 20261112,
+    "size": 11312,
+    "categories": {
+      "spider_gold": 5280,
+      "model_output": 1547,
+      "statements": 1120,
+      "formatting": 1000,
+      "functions": 2365
+    },
+    "skipped": {
+      "model_output_translation_failed": 2,
+      "functions_not_callable": 888
+    },
+    "sha256": "2bfe2c4c614be2d9aeedd405718328f4823f153954f0351ca4c604da6defd14e"
+  },
+  "classes": {
+    "read_allowed": 6594,
+    "allowed_inconclusive": 1343,
+    "rejected_inconclusive": 617,
+    "write_rejected": 515,
+    "read_rejected": 2243
+  },
+  "by_category": {
+    "formatting": {
+      "allowed_inconclusive": 123,
+      "read_allowed": 877
+    },
+    "functions": {
+      "read_rejected": 1743,
+      "rejected_inconclusive": 481,
+      "write_rejected": 55,
+      "read_allowed": 73,
+      "allowed_inconclusive": 13
+    },
+    "model_output": {
+      "read_allowed": 996,
+      "allowed_inconclusive": 536,
+      "rejected_inconclusive": 15
+    },
+    "spider_gold": {
+      "read_allowed": 4608,
+      "allowed_inconclusive": 671,
+      "rejected_inconclusive": 1
+    },
+    "statements": {
+      "read_allowed": 40,
+      "write_rejected": 460,
+      "read_rejected": 500,
+      "rejected_inconclusive": 120
+    }
+  },
+  "spider_read_rejections_by_reason": {},
+  "high_severity": 0,
+  "seconds": 269.5
+}
