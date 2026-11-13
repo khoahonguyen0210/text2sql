@@ -1,0 +1,83 @@
+{
+  "run_id": "serve-check-20261113T003141Z",
+  "task": "9.1 first server",
+  "where": "Kaggle notebook, free GPU session",
+  "gpus": [
+    "GPU 0: Tesla T4",
+    "GPU 1: Tesla T4"
+  ],
+  "gpu_used": "Tesla T4 (7, 5)",
+  "driver": "580.178.04",
+  "python": "3.13.16",
+  "torch": "2.13.0+cu130",
+  "cuda": "13.0",
+  "vllm": "0.32.0",
+  "model": {
+    "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a"
+  },
+  "flags": [
+    "--revision",
+    "--dtype",
+    "--enable-lora",
+    "--lora-modules",
+    "--max-lora-rank",
+    "--max-loras",
+    "--max-model-len",
+    "--gpu-memory-utilization",
+    "--host",
+    "--port"
+  ],
+  "settings": {
+    "--dtype": "half",
+    "--max-model-len": "953",
+    "--max-lora-rank": "16",
+    "--max-loras": "2",
+    "--gpu-memory-utilization": "0.90"
+  },
+  "adapters": [
+    "sql-r8",
+    "sql-r16"
+  ],
+  "attempts": 1,
+  "backend_override": null,
+  "seconds_to_ready": 250.1,
+  "gpu_memory_mib_after_load": [
+    13285,
+    3
+  ],
+  "from_server_log": {
+    "attention_backend": "TRITON_ATTN",
+    "model_load_gib": 3.05,
+    "model_load_s": 28.2443,
+    "graph_capture_gib": [
+      0.62,
+      0.33
+    ],
+    "kv_cache_gib": 8.53,
+    "kv_cache_tokens": 316920.0,
+    "max_concurrency_at_max_len": 332.55,
+    "engine_init_s": 154.42
+  },
+  "checks": {
+    "health": 200,
+    "models_status": 200,
+    "models": [
+      "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+      "sql-r8",
+      "sql-r16"
+    ],
+    "both_adapters_listed": true,
+    "metrics_status": 200,
+    "metrics_found": {
+      "vllm:num_requests_running": true,
+      "vllm:num_requests_waiting": true,
+      "vllm:kv_cache_usage_perc": true
+    }
+  },
+  "smoke_completion": {
+    "adapter": "sql-r16",
+    "id": "dev-00000",
+    "text": "SELECT count(*) FROM singer"
+  }
+}

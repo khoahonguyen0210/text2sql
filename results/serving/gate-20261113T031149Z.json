@@ -1,0 +1,690 @@
+{
+  "checked_at": "2026-11-13T05:37:35Z",
+  "run_id": "gate-20261113T031149Z",
+  "subset": 200,
+  "rule": {
+    "max_ex_gap_points": 2.0,
+    "min_exact_agreement": 0.85
+  },
+  "exact_sql_agreement": 0.525,
+  "ex_vllm": 0.645,
+  "ex_saved": 0.735,
+  "ex_correct": {
+    "vllm": 129,
+    "saved": 147
+  },
+  "ex_gap_points": -9.0,
+  "ex_changed": {
+    "fixed": 2,
+    "broken": 20
+  },
+  "prompt_token_mismatches": 0,
+  "differing_sql": [
+    {
+      "id": "dev-00003",
+      "saved": "SELECT Name , Country , Age FROM singer ORDER BY Age DESC",
+      "vllm": "SELECT name , country , age FROM singer ORDER BY age DESC",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00024",
+      "saved": "SELECT T1.name , T1.capacity FROM stadium AS T1 JOIN concert AS T2 ON T1.stadium_id = T2.stadium_id WHERE T2.year >= 2014 GROUP BY T1.stadium_id ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T3.name , T3.capacity FROM concert AS T1 JOIN stadium AS T2 ON T1.stadium_id = T2.stadium_id JOIN singer_in_concert AS T3 ON T1.concert_id = T3.concert_id WHERE T1.year >= 2014 GROUP BY T3.stadium_id ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00033",
+      "saved": "SELECT T2.concert_name , T2.theme , count(*) FROM singer_in_concert AS T1 JOIN concert AS T2 ON T1.concert_id = T2.concert_id GROUP BY T1.concert_id",
+      "vllm": "SELECT T2.concert_name , T1.theme , count(*) FROM concert AS T1 JOIN singer_in_concert AS T2 ON T1.concert_id = T2.concert_id GROUP BY T1.concert_id",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00043",
+      "saved": "SELECT count(*) FROM stadium WHERE capacity = (SELECT max(capacity) FROM stadium)",
+      "vllm": "SELECT count(*) FROM stadium WHERE capacity = ( SELECT max(capacity) FROM stadium )",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00044",
+      "saved": "SELECT count(*) FROM stadium WHERE capacity = (SELECT max(capacity) FROM stadium)",
+      "vllm": "SELECT count(*) FROM stadium WHERE capacity = ( SELECT max(capacity) FROM stadium )",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00048",
+      "saved": "SELECT weight FROM Pets WHERE pet_age = (SELECT min(pet_age) FROM Pets WHERE pettype = 'dog') AND pettype = 'dog'",
+      "vllm": "SELECT max(T1.weight) FROM pets AS T1 JOIN has_pet AS T2 ON T1.petid = T2.petid WHERE T1.pettype = 'dog' AND T2.age = (SELECT min(age) FROM has_pet)",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00051",
+      "saved": "SELECT count(*) FROM Pets AS T1 JOIN Has_Pet AS T2 ON T1.petID = T2.petID JOIN Student AS T3 ON T3.StuID = T2.StuID WHERE T3.age > 20",
+      "vllm": "SELECT count(*) FROM has_pet AS T1 JOIN pets AS T2 ON T1.petid = T2.petid WHERE T1.StuID > 20",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00066",
+      "saved": "SELECT T1.fname FROM Student AS T1 JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.pet_type = 'Dog' EXCEPT SELECT T1.fname FROM Student AS T1 JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.pet_type = 'Cat'",
+      "vllm": "SELECT T1.fname FROM STUDENT AS T1 JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.pettype = 'Dog' EXCEPT SELECT T1.fname FROM STUDENT AS T1 JOIN Has_Pet AS T2 ON T1.StuID = T2.StuID JOIN Pets AS T3 ON T2.PetID = T3.PetID WHERE T3.pettype = 'Cat'",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00069",
+      "saved": "SELECT petid , weight FROM Pets WHERE pet_age > 1",
+      "vllm": "SELECT petid , weight FROM Pets WHERE petage > 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00080",
+      "saved": "SELECT StuID , count(*) FROM Has_Pet GROUP BY StuID",
+      "vllm": "SELECT T1.StuID , count(*) FROM has_pet AS T1 JOIN pets AS T2 ON T1.petid = T2.petid GROUP BY T1.stuid",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00086",
+      "saved": "SELECT avg(age) FROM Student WHERE StuID NOT IN (SELECT StuID FROM Has_Pet)",
+      "vllm": "SELECT avg(age) FROM student WHERE StuID NOT IN ( SELECT StuID FROM has_pet )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00093",
+      "saved": "SELECT T1.FullName , T1.id , count(*) FROM car_makers AS T1 JOIN model_list AS T2 ON T1.id = T2.Maker GROUP BY T1.id",
+      "vllm": "SELECT T1.FullName , T2.Maker , count(*) FROM car_makers AS T1 JOIN model_list AS T2 ON T1.id = T2.maker GROUP BY T2.Maker",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00102",
+      "saved": "SELECT T1.FullName , T2.Year FROM car_makers AS T1 JOIN cars_data AS T2 ON T1.id = T2.makeid ORDER BY T2.year LIMIT 1",
+      "vllm": "SELECT T1.FullName , min(YEAR) FROM car_makers AS T1 JOIN cars_data AS T2 ON T1.id = T2.makeid GROUP BY T1.FullName",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00111",
+      "saved": "SELECT T1.Accelerate FROM cars_data AS T1 JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T2.Make = \"amc\" AND T2.Model = \"hornet sportabout\" AND T2.Country = \"sw\"",
+      "vllm": "SELECT T1.Accelerate FROM cars_data AS T1 JOIN car_names AS T2 ON T1.MakeId = T2.MakeId WHERE T2.Model = \"amc hornet sportabout\" AND T2.Country = \"sw\"",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00127",
+      "saved": "SELECT AVG(Weight) , YEAR FROM cars_data GROUP BY YEAR",
+      "vllm": "SELECT AVG(weight) , YEAR FROM cars_data GROUP BY YEAR",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00132",
+      "saved": "SELECT max(Horsepower) , Make FROM cars_data WHERE Cylinders = 3",
+      "vllm": "SELECT max(Horsepower) , T1.Model FROM car_names AS T1 JOIN cars_data AS T2 ON T1.MakeID = T2.Id WHERE T2.Cylinders = 3 GROUP BY T1.Model",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00151",
+      "saved": "SELECT T1.Model FROM model_list AS T1 JOIN car_names AS T2 ON T1.Model = T2.Model WHERE T2.Weight > 3500 AND T2.Make = (SELECT T2.Make FROM car_names AS T2 JOIN model_list AS T1 ON T1.Model = T2.Model WHERE T2.FullName = 'General Motors')",
+      "vllm": "SELECT T1.Model FROM model_list AS T1 JOIN car_names AS T2 ON T1.Model = T2.Model WHERE T2.Weight > 3500 AND T2.Make IN ( SELECT T2.Make FROM car_names AS T2 JOIN car_makers AS T1 ON T2.Make = T1.FullName WHERE T1.FullName = \"General Motors\" )",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00175",
+      "saved": "SELECT maker FROM model_list GROUP BY maker HAVING count(*) >= 2 INTERSECT SELECT id FROM car_makers GROUP BY id HAVING count(*) > 3",
+      "vllm": "SELECT T1.id , T1.FullName FROM car_makers AS T1 JOIN model_list AS T2 ON T1.id = T2.Maker GROUP BY T1.id HAVING count(*) >= 2 INTERSECT SELECT T1.id , T1.FullName FROM car_makers AS T1 JOIN model_list AS T2 ON T1.id = T2.Maker GROUP BY T1.id HAVING count(*) > 3",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00176",
+      "saved": "SELECT T1.id , T1.FullName FROM car_makers AS T1 JOIN model_list AS T2 ON T1.id = T2.Maker GROUP BY T1.id HAVING count(*) >= 2 AND max(T2.ModelId) > 3",
+      "vllm": "SELECT T1.id , T1.FullName FROM car_makers AS T1 JOIN model_list AS T2 ON T1.id = T2.Maker GROUP BY T1.id HAVING count(*) >= 2 AND max(T2.ModelID) > 3",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00193",
+      "saved": "SELECT * FROM airlines WHERE Abbreviation = 'UAL'",
+      "vllm": "SELECT * FROM airlines WHERE Abbreviation = \"UAL\"",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00219",
+      "saved": "SELECT count(*) FROM flights AS T1 JOIN airports AS T2 ON T1.destairport = T2.airportcode WHERE T2.city = 'Aberdeen' AND T1.Airline = (SELECT uid FROM airlines WHERE Airline = 'United Airlines')",
+      "vllm": "SELECT count(*) FROM flights AS T1 JOIN airports AS T2 ON T1.destairport = T2.airportcode WHERE T2.city = 'Aberdeen' AND T1.Airline = (SELECT uid FROM airlines WHERE Airline = 'United')",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00225",
+      "saved": "SELECT DestAirport FROM flights GROUP BY DestAirport ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT destairport FROM flights GROUP BY destairport ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00229",
+      "saved": "SELECT T1.Airline FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline GROUP BY T1.Airline ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.Abbreviation FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline GROUP BY T1.Abbreviation ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00235",
+      "saved": "SELECT T1.Airline FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline JOIN airports AS T3 ON T2.DestAirport = T3.AirportCode WHERE T3.AirportName = 'AHD'",
+      "vllm": "SELECT T1.Abbreviation FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline WHERE T2.DestAirport = 'AHD'",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00238",
+      "saved": "SELECT T1.Airline FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline JOIN airports AS T3 ON T2.SourceAirport = T3.AirportCode WHERE T3.AirportName = 'APG' INTERSECT SELECT T1.Airline FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline JOIN airports AS T3 ON T2.SourceAirport = T3.AirportCode WHERE T3.AirportName = 'CVO'",
+      "vllm": "SELECT T1.Abbreviation FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline WHERE T2.DestAirport = 'APG' INTERSECT SELECT T1.Abbreviation FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline WHERE T2.DestAirport = 'CVO'",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00241",
+      "saved": "SELECT T1.Airline FROM airlines AS T1 JOIN flights AS T2 ON T1.uid = T2.Airline GROUP BY T1.Airline HAVING count(*) >= 10",
+      "vllm": "SELECT T2.Airline FROM flights AS T1 JOIN airlines AS T2 ON T1.Airline = T2.uid GROUP BY T2.Airline HAVING count(*) >= 10",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00247",
+      "saved": "SELECT FlightNo FROM flights WHERE SourceAirport = \"APG\"",
+      "vllm": "SELECT FlightNo FROM Flights WHERE SourceAirport = \"APG\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00254",
+      "saved": "SELECT FlightNo FROM flights WHERE DestAirport = 'ABERDEEN'",
+      "vllm": "SELECT FlightNo FROM Flights WHERE DestAirport = 'ABERDEEN'",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00311",
+      "saved": "SELECT T1.template_id , T1.template_type_code FROM templates AS T1 JOIN documents AS T2 ON T1.template_id = T2.template_id GROUP BY T1.template_id ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.template_id , T2.template_type_code FROM templates AS T1 JOIN documents AS T2 ON T1.template_id = T2.template_id GROUP BY T1.template_id ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00312",
+      "saved": "SELECT T1.template_id , T1.template_type_code FROM templates AS T1 JOIN documents AS T2 ON T1.template_id = T2.template_id GROUP BY T1.template_id ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.template_id , T2.template_type_code FROM templates AS T1 JOIN documents AS T2 ON T1.template_id = T2.template_id GROUP BY T1.template_id ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00314",
+      "saved": "SELECT template_id FROM documents GROUP BY template_id HAVING count(*) > 1",
+      "vllm": "SELECT DISTINCT T1.template_id FROM templates AS T1 JOIN documents AS T2 ON T1.template_id = T2.template_id GROUP BY T1.template_id HAVING count(*) > 1",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00316",
+      "saved": "SELECT template_id FROM templates WHERE template_id NOT IN (SELECT template_id FROM documents)",
+      "vllm": "SELECT template_id FROM templates WHERE template_id NOT IN ( SELECT template_id FROM documents )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00335",
+      "saved": "SELECT min(Version_Number) , template_type_code FROM Templates",
+      "vllm": "SELECT min(Version_Number) , template_type_code FROM templates",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00343",
+      "saved": "SELECT T1.template_type_code FROM Ref_template_types AS T1 JOIN templates AS T2 ON T1.template_type_code = T2.template_type_code GROUP BY T1.template_type_code ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.template_type_code FROM ref_template_types AS T1 JOIN templates AS T2 ON T1.template_type_code = T2.template_type_code GROUP BY T1.template_type_code ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00349",
+      "saved": "SELECT template_type_description FROM Ref_template_types WHERE template_type_code = \"AD\"",
+      "vllm": "SELECT T1.template_type_description FROM ref_template_types AS T1 JOIN templates AS T2 ON T1.template_type_code = T2.template_type_code WHERE T2.template_type_code = \"AD\"",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00350",
+      "saved": "SELECT template_type_description FROM Ref_template_types WHERE template_type_code = \"AD\"",
+      "vllm": "SELECT T1.template_type_description FROM ref_template_types AS T1 JOIN templates AS T2 ON T1.template_type_code = T2.template_type_code WHERE T2.template_type_code = \"AD\"",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00351",
+      "saved": "SELECT template_type_code FROM Ref_template_types WHERE template_type_description = \"Book\"",
+      "vllm": "SELECT template_type_code FROM ref_template_types WHERE template_type_description = \"Book\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00360",
+      "saved": "SELECT count(*) FROM paragraphs AS T1 JOIN documents AS T2 ON T1.document_id = T2.document_id WHERE T2.document_name = 'Summer Show'",
+      "vllm": "SELECT count(*) FROM paragraphs AS T1 JOIN documents AS T2 ON T1.document_id = T2.document_id WHERE T2.document_name = \"Summer Show\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00361",
+      "saved": "SELECT Other_Details FROM Paragraphs WHERE Paragraph_Text = 'Korea'",
+      "vllm": "SELECT other_details FROM paragraphs WHERE paragraph_text = \"Korea\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00366",
+      "saved": "SELECT t1.paragraph_text FROM paragraphs AS t1 JOIN documents AS t2 ON t1.document_id = t2.document_id WHERE t2.document_name = 'Customer reviews'",
+      "vllm": "SELECT t1.paragraph_text FROM paragraphs AS t1 JOIN documents AS t2 ON t1.document_id = t2.document_id WHERE t2.document_name = \"Customer reviews\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00379",
+      "saved": "SELECT document_id FROM paragraphs WHERE paragraph_text = 'Brazil' INTERSECT SELECT document_id FROM paragraphs WHERE paragraph_text = 'Ireland'",
+      "vllm": "SELECT document_id FROM paragraphs WHERE paragraph_text = \"Brazil\" INTERSECT SELECT document_id FROM paragraphs WHERE paragraph_text = \"Ireland\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00420",
+      "saved": "SELECT T1.id , T1.name , T1.level_of_membership FROM visitor AS T1 JOIN visit AS T2 ON T1.id = T2.visitor_id GROUP BY T1.id ORDER BY sum(T2.total_spent) DESC LIMIT 1",
+      "vllm": "SELECT T1.id , T1.name , T1.level_of_membership FROM VISITOR AS T1 JOIN VISIT AS T2 ON T1.ID = T2.visitor_id GROUP BY T1.id ORDER BY sum(T2.total_spent) DESC LIMIT 1",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00423",
+      "saved": "SELECT T1.Name , T1.Age FROM visitor AS T1 JOIN visit AS T2 ON T1.ID = T2.visitor_ID GROUP BY T1.ID ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.Name , T2.Age FROM VISITOR AS T1 JOIN VISIT AS T2 ON T1.ID = T2.visitor_ID GROUP BY T2.Total_spent ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00451",
+      "saved": "SELECT T1.country_code , T1.first_name FROM players AS T1 JOIN matches AS T2 ON T1.player_id = T2.winner_id WHERE T2.tourney_name = 'WTA Championships' INTERSECT SELECT T1.country_code , T1.first_name FROM players AS T1 JOIN matches AS T2 ON T1.player_id = T2.winner_id WHERE T2.tourney_name = 'Australian Open'",
+      "vllm": "SELECT T1.country_code , T2.first_name FROM players AS T1 JOIN matches AS T2 ON T1.player_id = T2.winner_id WHERE T2.tourney_name = 'WTA Championships' INTERSECT SELECT T1.country_code , T2.first_name FROM players AS T1 JOIN matches AS T2 ON T1.player_id = T2.winner_id WHERE T2.tourney_name = 'Australian Open'",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00468",
+      "saved": "SELECT T1.winner_name , T1.loser_name FROM ( SELECT T2.winner_name , T2.loser_name , T1.minutes FROM matches AS T1 JOIN players AS T2 ON T1.winner_id = T2.player_id ORDER BY T1.minutes DESC LIMIT 1 )",
+      "vllm": "SELECT T1.winner_name , T1.loser_name FROM ( SELECT T2.winner_name , T2.loser_name , max(T1.minutes) FROM matches AS T1 JOIN players AS T2 ON T1.winner_id = T2.player_id GROUP BY T1.match_num ) AS T3",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00483",
+      "saved": "SELECT T1.winner_name , T2.ranking FROM players AS T1 JOIN rankings AS T2 ON T1.player_id = T2.player_id WHERE T1.winner_age = (SELECT min(winner_age) FROM matches) LIMIT 3",
+      "vllm": "SELECT T1.winner_name , T2.ranking FROM players AS T1 JOIN rankings AS T2 ON T1.player_id = T2.player_id WHERE T1.birth_date < ( SELECT min(T1.birth_date) FROM players AS T1 JOIN rankings AS T2 ON T1.player_id = T2.player_id ) ORDER BY T1.birth_date LIMIT 3",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00486",
+      "saved": "SELECT COUNT ( DISTINCT t1.winner_name ) FROM players AS t1 JOIN matches AS t2 ON t1.player_id = t2.winner_id WHERE t1.hand = \"left\" AND t2.tourney_name = \"WTA Championships\"",
+      "vllm": "SELECT COUNT(*) FROM players AS T1 JOIN matches AS T2 ON T1.player_id = T2.winner_id WHERE T1.hand = 'left' AND T2.tourney_name LIKE '%WTA%'",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00498",
+      "saved": "SELECT DISTINCT T1.id , T1.name FROM battle AS T1 JOIN ship AS T2 ON T1.id = T2.lost_in_battle WHERE T2.ship_type = 'Brig'",
+      "vllm": "SELECT DISTINCT T1.id , T1.name FROM battle AS T1 JOIN ship AS T2 ON T1.id = T2.lost_in_battle WHERE T2.ship_type = \"Brig\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00499",
+      "saved": "SELECT T1.id , T1.name FROM battle AS T1 JOIN death AS T2 ON T1.id = T2.caused_by_ship_id GROUP BY T1.id HAVING sum(T2.killed) > 10",
+      "vllm": "SELECT T2.id , T2.name FROM death AS T1 JOIN battle AS T2 ON T1.caused_by_ship_id = T2.id GROUP BY T1.caused_by_ship_id HAVING sum(T1.killed) > 10",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00504",
+      "saved": "SELECT T1.name , T1.date FROM battle AS T1 JOIN ship AS T2 ON T1.id = T2.lost_in_battle WHERE T2.name = 'Lettice' AND T2.name = 'HMS Atalanta'",
+      "vllm": "SELECT T1.name , T1.date FROM battle AS T1 JOIN ship AS T2 ON T1.id = T2.lost_in_battle WHERE T2.name = \"Lettice\" AND T2.name = \"HMS Atalanta\"",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00505",
+      "saved": "SELECT name , result , bulgarian_commander FROM battle WHERE id NOT IN (SELECT lost_in_battle FROM ship WHERE LOCATION = 'English Channel')",
+      "vllm": "SELECT name , result , bulgarian_commander FROM battle WHERE id NOT IN ( SELECT lost_in_battle FROM ship WHERE LOCATION = 'English Channel' )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00541",
+      "saved": "SELECT T1.student_id , T1.first_name , T1.middle_name , T1.last_name , count(*) , T1.student_id FROM students AS T1 JOIN student_enrolment AS T2 ON T1.student_id = T2.student_id GROUP BY T1.student_id ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.student_id , T1.first_name , T1.middle_name , T1.last_name , count(*) FROM students AS T1 JOIN student_enrolment AS T2 ON T1.student_id = T2.student_id GROUP BY T1.student_id ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00573",
+      "saved": "SELECT T1.transcript_date , T1.transcript_id FROM transcripts AS T1 JOIN transcript_contents AS T2 ON T1.transcript_id = T2.transcript_id GROUP BY T1.transcript_date ORDER BY count(*) LIMIT 1",
+      "vllm": "SELECT T1.transcript_date , count(*) FROM transcripts AS T1 JOIN transcript_contents AS T2 ON T1.transcript_id = T2.transcript_id GROUP BY T1.transcript_date ORDER BY count(*) ASC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00585",
+      "saved": "SELECT title FROM Cartoon ORDER BY title",
+      "vllm": "SELECT title FROM cartoon ORDER BY title",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00586",
+      "saved": "SELECT Title FROM Cartoon ORDER BY Title",
+      "vllm": "SELECT title FROM cartoon ORDER BY title",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00637",
+      "saved": "SELECT T1.series_name , T1.Country FROM TV_Channel AS T1 JOIN Cartoon AS T2 ON T1.id = T2.channel WHERE T2.directed_by = \"Ben Jones\" AND T2.Written_by = \"Michael Chang\"",
+      "vllm": "SELECT T2.series_name , T2.Country FROM cartoon AS T1 JOIN TV_channel AS T2 ON T1.channel = T2.id WHERE T1.directed_by = 'Ben Jones' AND T1.Written_by = 'Michael Chang'",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00644",
+      "saved": "SELECT id FROM TV_channel WHERE id NOT IN (SELECT channel FROM Cartoon WHERE directed_by = \"Ben Jones\")",
+      "vllm": "SELECT id FROM TV_channel WHERE channel NOT IN ( SELECT channel FROM cartoon WHERE directed_by = 'Ben Jones' )",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00668",
+      "saved": "SELECT Money_Rank FROM poker_player ORDER BY Height DESC LIMIT 1",
+      "vllm": "SELECT T1.Money_Rank FROM poker_player AS T1 JOIN people AS T2 ON T1.People_ID = T2.People_ID ORDER BY T2.Height DESC LIMIT 1",
+      "saved_exec": 0,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00691",
+      "saved": "SELECT max(T1.created) FROM votes AS T1 JOIN area_code_state AS T2 ON T1.state = T2.state WHERE T2.state = 'CA'",
+      "vllm": "SELECT max(T1.created) FROM votes AS T1 JOIN area_code_state AS T2 ON T1.state = T2.state WHERE T2.state = \"CA\"",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00694",
+      "saved": "SELECT T1.contestant_number , T1.contestant_name FROM CONTESTANTS AS T1 JOIN VOTES AS T2 ON T1.contestant_number = T2.contestant_number GROUP BY T1.contestant_number HAVING count(*) >= 2",
+      "vllm": "SELECT T1.contestant_number , T2.contestant_name FROM votes AS T1 JOIN contestants AS T2 ON T1.contestant_number = T2.contestant_number GROUP BY T1.contestant_number HAVING count(*) >= 2",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00728",
+      "saved": "SELECT Population FROM city WHERE District = \"Gelderland\"",
+      "vllm": "SELECT SUM(T1.population) FROM city AS T1 JOIN country AS T2 ON T1.countrycode = T2.code WHERE T2.district = \"Gelderland\"",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00734",
+      "saved": "SELECT count(DISTINCT GovernmentForm) FROM country WHERE continent = 'Africa'",
+      "vllm": "SELECT count(DISTINCT governmentform) FROM country WHERE continent = 'Africa'",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00737",
+      "saved": "SELECT count(*) FROM countrylanguage WHERE countrycode = ( SELECT code FROM city WHERE name = \"Aruba\" )",
+      "vllm": "SELECT count(*) FROM countrylanguage WHERE countrycode = \"AW\"",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00758",
+      "saved": "SELECT T2.Language FROM country AS T1 JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T1.GovernmentForm = 'republic' GROUP BY T2.Language HAVING COUNT(*) = 1",
+      "vllm": "SELECT T1.Language FROM country AS T1 JOIN countrylanguage AS T2 ON T1.Code = T2.CountryCode WHERE T1.GovernmentForm = 'republic' GROUP BY T1.Language HAVING COUNT(*) = 1",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00775",
+      "saved": "SELECT name FROM country WHERE continent = 'Africa' AND population < (SELECT min(population) FROM country WHERE continent = 'Asia')",
+      "vllm": "SELECT name FROM country WHERE continent = 'Africa' AND population < ( SELECT min( population ) FROM country WHERE continent = 'Asia' )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00784",
+      "saved": "SELECT name FROM city WHERE countrycode IN ( SELECT code FROM country WHERE continent = \"Europe\" ) EXCEPT SELECT name FROM city AS T1 JOIN countrylanguage AS T2 ON T1.countrycode = T2.countrycode WHERE T2.language = \"english\"",
+      "vllm": "SELECT name FROM city WHERE countrycode IN ( SELECT code FROM country WHERE continent = \"Europe\" ) EXCEPT SELECT T1.name FROM country AS T1 JOIN countrylanguage AS T2 ON T1.code = T2.countrycode WHERE T2.language = \"english\"",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00814",
+      "saved": "SELECT Language FROM countrylanguage GROUP BY Language ORDER BY COUNT(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.Language FROM countrylanguage AS T1 JOIN country AS T2 ON T1.CountryCode = T2.Code GROUP BY T1.Language ORDER BY COUNT(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00842",
+      "saved": "SELECT T1.Name FROM conductor AS T1 JOIN orchestra AS T2 ON T1.Conductor_ID = T2.Conductor_ID GROUP BY T1.Name HAVING COUNT(*) > 1",
+      "vllm": "SELECT T1.Name FROM conductor AS T1 JOIN orchestra AS T2 ON T1.Conductor_ID = T2.Conductor_ID GROUP BY T1.Conductor_ID HAVING COUNT(*) > 1",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00851",
+      "saved": "SELECT major_record_format FROM orchestra GROUP BY major_record_format ORDER BY count(*)",
+      "vllm": "SELECT major_record_format FROM orchestra GROUP BY major_record_format ORDER BY count(*) DESC",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00859",
+      "saved": "SELECT count(*) FROM orchestra WHERE major_record_format = 'CD' OR major_record_format = 'DVD'",
+      "vllm": "SELECT count(*) FROM ORCHESTRA WHERE major_record_format = 'CD' OR major_record_format = 'DVD'",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00867",
+      "saved": "SELECT grade FROM Highschooler",
+      "vllm": "SELECT DISTINCT grade FROM Highschooler",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00880",
+      "saved": "SELECT DISTINCT grade FROM Highschooler GROUP BY grade HAVING count(*) >= 4",
+      "vllm": "SELECT DISTINCT grade FROM highschooler GROUP BY grade HAVING count(*) >= 4",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00882",
+      "saved": "SELECT student_id , count(*) FROM Friend GROUP BY student_id",
+      "vllm": "SELECT T1.student_id , count(*) FROM Friend AS T1 JOIN Highschooler AS T2 ON T1.friend_id = T2.id GROUP BY T1.student_id",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00883",
+      "saved": "SELECT count(*) FROM Friend",
+      "vllm": "SELECT count(*) FROM Friend GROUP BY student_id",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00890",
+      "saved": "SELECT T1.name FROM Highschooler AS T1 JOIN Friend AS T2 ON T1.id = T2.friend_id JOIN Friend AS T3 ON T2.student_id = T3.student_id WHERE T3.name = 'Kyle'",
+      "vllm": "SELECT T1.name FROM Highschooler AS T1 JOIN Friend AS T2 ON T1.id = T2.friend_id WHERE T2.student_id IN ( SELECT T3.student_id FROM Friend AS T3 JOIN Highschooler AS T4 ON T3.student_id = T4.id WHERE T4.name = 'Kyle' )",
+      "saved_exec": 0,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00891",
+      "saved": "SELECT T1.name FROM Highschooler AS T1 JOIN Friend AS T2 ON T1.id = T2.student_id JOIN Highschooler AS T3 ON T2.friend_id = T3.id WHERE T1.name = 'Kyle'",
+      "vllm": "SELECT T1.name FROM Highschooler AS T1 JOIN Friend AS T2 ON T1.id = T2.student_id WHERE T2.friend_id = ( SELECT id FROM Highschooler WHERE name = 'Kyle' )",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00899",
+      "saved": "SELECT student_id FROM Friend INTERSECT SELECT liked_id FROM Likes",
+      "vllm": "SELECT DISTINCT T1.id FROM highschooler AS T1 JOIN friend AS T2 ON T1.id = T2.student_id JOIN likes AS T3 ON T1.id = T3.liked_id",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00923",
+      "saved": "SELECT T1.professional_id , T1.last_name , T1.cell_number FROM Professionals AS T1 JOIN Treatments AS T2 ON T1.professional_id = T2.professional_id WHERE T1.state = 'Indiana' OR count(*) > 2",
+      "vllm": "SELECT T1.professional_id , T2.last_name , T2.cell_number FROM Professionals AS T1 JOIN Owners AS T2 ON T1.owner_id = T2.owner_id WHERE T2.state = 'Indiana' OR count(*) > 2",
+      "saved_exec": 0,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00929",
+      "saved": "SELECT professional_id , role_code , email_address FROM Professionals WHERE professional_id NOT IN (SELECT professional_id FROM Treatments)",
+      "vllm": "SELECT professional_id , role_code , email_address FROM Professionals WHERE professional_id NOT IN ( SELECT DISTINCT T1.professional_id FROM Professionals AS T1 JOIN Treatments AS T2 ON T1.professional_id = T2.professional_id )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00931",
+      "saved": "SELECT T1.owner_id , T1.first_name , T1.last_name FROM Owners AS T1 JOIN Dogs AS T2 ON T1.owner_id = T2.owner_id GROUP BY T1.owner_id ORDER BY count(*) DESC LIMIT 1",
+      "vllm": "SELECT T1.owner_id , T2.first_name , T2.last_name FROM dogs AS T1 JOIN owners AS T2 ON T1.owner_id = T2.owner_id GROUP BY T1.owner_id ORDER BY count(*) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00932",
+      "saved": "SELECT T1.professional_id , T1.role_code , T1.first_name FROM Professionals AS T1 JOIN Treatments AS T2 ON T1.professional_id = T2.professional_id GROUP BY T1.professional_id HAVING count(*) >= 2",
+      "vllm": "SELECT T1.professional_id , T2.role_code , T3.first_name FROM Professionals AS T1 JOIN ROLES AS T2 ON T1.role_code = T2.role_code JOIN Owners AS T4 ON T4.owner_id = T1.professional_id JOIN Dogs AS T5 ON T5.owner_id = T1.professional_id JOIN Treatments AS T6 ON T6.professional_id = T1.professional_id GROUP BY T1.professional_id HAVING count(*) >= 2",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00933",
+      "saved": "SELECT T1.professional_id , T1.role_code , T1.first_name FROM Professionals AS T1 JOIN Treatments AS T2 ON T1.professional_id = T2.professional_id GROUP BY T1.professional_id HAVING count(*) >= 2",
+      "vllm": "SELECT T1.professional_id , T2.role_code , T3.first_name FROM Professionals AS T1 JOIN Treatments AS T2 ON T1.professional_id = T2.professional_id JOIN Owners AS T3 ON T2.dog_id = T3.dog_id GROUP BY T1.professional_id HAVING count(*) >= 2",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00940",
+      "saved": "SELECT T1.owner_id , T1.zip_code FROM Owners AS T1 JOIN Dogs AS T2 ON T1.owner_id = T2.owner_id GROUP BY T1.owner_id ORDER BY sum(T2.weight) DESC LIMIT 1",
+      "vllm": "SELECT T1.owner_id , T1.zip_code FROM owners AS T1 JOIN dogs AS T2 ON T1.owner_id = T2.owner_id GROUP BY T1.owner_id ORDER BY sum(T2.weight * T3.cost_of_treatment) DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    },
+    {
+      "id": "dev-00946",
+      "saved": "SELECT T2.date_of_treatment , T1.first_name FROM Professionals AS T1 JOIN Treatments AS T2 ON T1.professional_id = T2.professional_id",
+      "vllm": "SELECT T2.date_of_treatment , T1.first_name FROM professionals AS T1 JOIN treatments AS T2 ON T1.professional_id = T2.professional_id",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00967",
+      "saved": "SELECT count(DISTINCT dog_id) FROM Treatments",
+      "vllm": "SELECT count(DISTINCT dog_id) FROM treatments",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00969",
+      "saved": "SELECT count(DISTINCT professional_id) FROM Treatments",
+      "vllm": "SELECT count(DISTINCT professional_id) FROM treatments",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00974",
+      "saved": "SELECT count(*) FROM Dogs WHERE age < (SELECT avg(age) FROM Dogs)",
+      "vllm": "SELECT count(*) FROM Dogs WHERE age < ( SELECT avg(age) FROM Dogs )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00977",
+      "saved": "SELECT cost_of_treatment FROM Treatments ORDER BY date_of_treatment DESC LIMIT 1",
+      "vllm": "SELECT cost_of_treatment FROM treatments ORDER BY date_of_treatment DESC LIMIT 1",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00980",
+      "saved": "SELECT count(*) FROM Owners WHERE owner_id NOT IN (SELECT owner_id FROM Dogs)",
+      "vllm": "SELECT count(*) FROM Owners WHERE owner_id NOT IN ( SELECT owner_id FROM Dogs )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00982",
+      "saved": "SELECT count(*) FROM Professionals WHERE professional_id NOT IN (SELECT professional_id FROM Treatments)",
+      "vllm": "SELECT count(*) FROM Professionals WHERE professional_id NOT IN ( SELECT DISTINCT professional_id FROM treatments )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00983",
+      "saved": "SELECT count(*) FROM Professionals WHERE professional_id NOT IN (SELECT professional_id FROM Treatments)",
+      "vllm": "SELECT count(*) FROM Professionals WHERE professional_id NOT IN ( SELECT DISTINCT professional_id FROM treatments )",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00988",
+      "saved": "SELECT max(age) FROM Dogs",
+      "vllm": "SELECT max(age) FROM dogs",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00989",
+      "saved": "SELECT max(age) FROM Dogs",
+      "vllm": "SELECT max(age) FROM dogs",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00992",
+      "saved": "SELECT max(charge_amount) FROM Charges",
+      "vllm": "SELECT max(charge_amount) FROM charges",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-01033",
+      "saved": "SELECT property_name FROM Properties WHERE property_type_code = 'House' OR property_type_code = 'Apartment' AND room_count > 1",
+      "vllm": "SELECT t1.property_name FROM properties AS t1 JOIN ref_property_types AS t2 ON t1.property_type_code = t2.property_type_code WHERE t2.property_type_description = 'house' OR t2.property_type_description = 'apartment' AND t1.room_count > 1",
+      "saved_exec": 1,
+      "vllm_exec": 0
+    }
+  ],
+  "gate": "failed"
+}

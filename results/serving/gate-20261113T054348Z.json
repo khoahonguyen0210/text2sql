@@ -1,0 +1,39 @@
+{
+  "checked_at": "2026-11-13T06:01:39Z",
+  "run_id": "gate-20261113T054348Z",
+  "subset": 200,
+  "rule": {
+    "max_ex_gap_points": 2.0,
+    "min_exact_agreement": 0.85
+  },
+  "exact_sql_agreement": 0.99,
+  "ex_vllm": 0.735,
+  "ex_saved": 0.735,
+  "ex_correct": {
+    "vllm": 147,
+    "saved": 147
+  },
+  "ex_gap_points": 0.0,
+  "ex_changed": {
+    "fixed": 0,
+    "broken": 0
+  },
+  "prompt_token_mismatches": 0,
+  "differing_sql": [
+    {
+      "id": "dev-00219",
+      "saved": "SELECT count(*) FROM flights AS T1 JOIN airports AS T2 ON T1.destairport = T2.airportcode WHERE T2.city = 'Aberdeen' AND T1.Airline = (SELECT uid FROM airlines WHERE Airline = 'United Airlines')",
+      "vllm": "SELECT count(*) FROM flights AS T1 JOIN airports AS T2 ON T1.destairport = T2.airportcode JOIN airlines AS T3 ON T1.airline = T3.uid WHERE T2.city = 'Aberdeen' AND T3.Airline = 'United Airlines'",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    },
+    {
+      "id": "dev-00842",
+      "saved": "SELECT T1.Name FROM conductor AS T1 JOIN orchestra AS T2 ON T1.Conductor_ID = T2.Conductor_ID GROUP BY T1.Name HAVING COUNT(*) > 1",
+      "vllm": "SELECT T1.Name FROM conductor AS T1 JOIN orchestra AS T2 ON T1.Conductor_ID = T2.Conductor_ID GROUP BY T1.Conductor_ID HAVING COUNT(*) > 1",
+      "saved_exec": 1,
+      "vllm_exec": 1
+    }
+  ],
+  "gate": "passed"
+}

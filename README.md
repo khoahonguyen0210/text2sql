@@ -10,6 +10,7 @@
 ![Transformers](https://img.shields.io/badge/Transformers-FFD21E?logo=huggingface&logoColor=black)
 ![PEFT](https://img.shields.io/badge/PEFT_QLoRA-FFD21E?logo=huggingface&logoColor=black)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![vLLM](https://img.shields.io/badge/vLLM-30A2FF)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
@@ -38,6 +39,8 @@ text2sql fine-tunes a small open model, [Qwen2.5-Coder-1.5B-Instruct](https://hu
 
 The project uses [Spider 1.0](https://yale-lily.github.io/spider), a public benchmark of questions and SQL across 166 databases on topics such as concerts, flights, and pets. The model is trained on 146 of these databases and tested on 20 others that it never saw.
 
+The fine-tuned model is also served with vLLM on free Kaggle T4 GPUs. The project measures how fast it answers many requests at once, why batching helps, and what it costs to serve two adapters on one GPU.
+
 ## Key Features
 
 - **Ask in plain English** — Pick a database, type a question, and get SQL back with a safety check. One window on the demo page holds the question, the SQL, and the rows it returns. Until you use it, the window plays a real example from the fine-tuned model.
@@ -50,6 +53,7 @@ The project uses [Spider 1.0](https://yale-lily.github.io/spider), a public benc
 - **Safe SQL only** — The API accepts exactly one read-only `SELECT`, opens databases in read-only mode, and stops slow queries.
 - **A tool for AI agents** — An MCP tool, `generate_sql`, lets an AI agent ask for SQL. It returns the SQL and its safety check but never runs it, so the agent has to read the SQL first.
 - **Safe SQL on PostgreSQL too** — A second check, built on PostgreSQL's own parser, allows only plain `SELECT` statements. It was tested against PostgreSQL itself on 11,312 queries.
+- **Serving many requests at once** — vLLM serves the fine-tuned adapter on one free T4 GPU. It first had to give the same answers as the saved run. Then a load test measured its speed from 1 to 64 requests at once.
 
 ## How It Works
 
@@ -61,6 +65,7 @@ flowchart LR
     A --> G[Write SQL for<br/>1,034 dev questions]
     G --> E[Official evaluator] --> R[Scores + evidence]
     A --> API[API and demo page]
+    A --> V[vLLM on a<br/>Kaggle T4]
 ```
 
 1. **The data is cleaned.** Exact duplicates are removed, and any training example that also appears in the dev set is dropped. Training and testing use different databases.
@@ -69,7 +74,7 @@ flowchart LR
 4. **The answers are scored.** The official evaluator runs each query and compares its rows with the rows of the gold query. Scoring runs on a CPU, so no GPU is needed.
 5. **The errors are studied.** Each wrong answer gets an error label, and the base and fine-tuned runs are compared question by question.
 
-The API uses the same prompt as the evaluation. You pick a database and ask a question, the model writes the SQL, and the SQL is checked before it can run on a read-only copy of the database. AI agents can use the same model through the MCP tool, which only writes SQL.
+The API uses the same prompt as the evaluation. You pick a database and ask a question, the model writes the SQL, and the SQL is checked before it can run on a read-only copy of the database. AI agents can use the same model through the MCP tool, which only writes SQL. For many requests at once, vLLM serves the same adapter on a GPU.
 
 ## Results
 
@@ -128,6 +133,47 @@ Most of the gain came from choosing the right columns and tables. Each wrong ans
 
 Grouping and nested queries got slightly worse. The labels come from simple rules, so they are a guide, not an exact count. A sample of 50 wrong answers is in [`review.csv`](results/error_analysis/review.csv) for checking the labels by hand. The full summary is in [`summary.json`](results/error_analysis/summary.json).
 
+## Serving
+
+The fine-tuned model is also served with [vLLM](https://github.com/vllm-project/vllm), which puts many requests into one batch. Every run used free Kaggle T4 GPUs (16 GB), vLLM 0.32.0, float16 weights, and the rank-16 adapter. The full record, with the plan written before each run, is in [`docs/serving.md`](docs/serving.md). These checks use dev questions, but they are not part of the scores above.
+
+**The same answers first.** Before any speed test, vLLM answered 200 dev questions, and its SQL was compared with the saved run. The first try failed: vLLM took a repetition penalty of 1.1 from the model's settings file, and the penalty changed table and column names. With vLLM's own defaults, 198 of the 200 answers were the same SQL, and EX was the same, 73.5%.
+
+**Load test.** Each level sent the same 200 dev prompts. Each worker sent its next request as soon as the last one returned, and answers were capped at 256 tokens.
+
+| Requests at once | Output tokens/s | Time per token (p50) | End-to-end p95 | Errors |
+|---|---|---|---|---|
+| 1 | 25.8 | 36.7 ms | 2.4 s | 0 |
+| 8 | 166.5 | 40.7 ms | 2.8 s | 0 |
+| 64 | **500.3** | 83.4 ms | 5.4 s | 0 |
+
+From 1 to 64 requests at once, the output grew 19 times, while the p95 time grew only 2.2 times.
+
+**Why batching helps.** Each new token needs one full read of the 3.09 GB of weights. The T4 copied memory at 241 GB/s in a test, so one request at a time can reach at most 78 tokens/s. It reached 27.2 tokens/s, 35% of that limit. A batch shares each read of the weights among all its requests, which is how 64 requests reached 500 tokens/s.
+
+**Two adapters on one GPU** (64 requests at once):
+
+| Setup | Output tokens/s |
+|---|---|
+| Rank-16 adapter merged into the weights | 841.3 |
+| Rank-16 adapter alone | 500.3 |
+| Rank-8 and rank-16 adapters, mixed, on one server | 373.4 |
+| The same mixed requests, one server for each adapter | 222.3 |
+
+The adapter costs speed: the merged weights gave 1.68 times the output. Still, one shared server for both adapters gave 1.68 times the output of two servers, because each of the two servers had only about a quarter of the memory for requests.
+
+**Two GPUs** (two T4s in one Kaggle session, output tokens/s):
+
+| Setup | 1 request | 64 requests |
+|---|---|---|
+| One GPU | 25.8 | 500.3 |
+| One server split across both GPUs (tensor parallel) | **36.0** | **639.5** |
+| Two servers, one on each GPU | 26.0 | 616.2 |
+
+Training also ran on both GPUs with PyTorch DDP. With the same 16 rows per step, it was 1.90 times as fast as one GPU, a scaling efficiency of 95%.
+
+The project's own API (FastAPI and Transformers) has not had its load test on the T4 yet, so there is no comparison between it and vLLM here.
+
 ## Technology Stack
 
 | Component | Technology | Purpose |
@@ -137,6 +183,7 @@ Grouping and nested queries got slightly worse. The labels come from simple rule
 | Evaluation | Official Spider evaluator, test-suite databases, NLTK | Computes EX, TS, and EM |
 | SQL safety | sqlglot, pglast, SQLite (read-only), PostgreSQL 18 in Docker | Allows only one read-only `SELECT` |
 | API and demo | FastAPI, Pydantic, Uvicorn, HTML, CSS, JavaScript | Serves the model and the demo page |
+| Serving | vLLM, PyTorch DDP, httpx, Kaggle T4 GPUs | Serves many requests at once and measures speed |
 | Agent tool | MCP Python SDK | Lets AI agents ask for SQL without running it |
 | Quality | GitHub Actions, pytest, Ruff, uv | Tests and linting on every push |
 
@@ -229,7 +276,7 @@ Add `--db-set testsuite` for the TS score. A rescore of the saved fine-tuned run
 - Python 3.12, [uv](https://docs.astral.sh/uv/), and Git
 - About 10 GB of free disk space for the packages, the data, the test-suite databases, and the model
 - About 8 GB of memory to run the model on a CPU
-- A free [Kaggle](https://www.kaggle.com/) account, only if you want to train the model yourself
+- A free [Kaggle](https://www.kaggle.com/) account, only if you want to train or serve the model on a GPU
 - [Docker](https://www.docker.com/), only if you want to test the PostgreSQL check
 
 ### 1. Clone the repository
@@ -285,6 +332,28 @@ uv run python scripts/pgfuzz_db.py down
 
 `up` starts PostgreSQL 18 in Docker, reachable only from `127.0.0.1`, with new random passwords and empty copies of the 166 Spider databases. The test takes about 5 minutes and saves its summary in `results/guardfuzz/project.json`. `down` deletes the container and its data.
 
+### 7. Run the serving tests (optional)
+
+These need the trained adapters in `artifacts/runs/` and a Kaggle API token.
+
+```bash
+uv run python scripts/serving_prompts.py
+uv run python scripts/kaggle_bundle.py --user <your-kaggle-name> --serving
+```
+
+The first command writes the 1,034 dev prompts with the same template as the saved runs. The second packs the adapters, prompts, and code into a private Kaggle dataset, with one notebook folder per test in `kaggle/bundle/serving/kernels/`:
+
+| Notebook | What it does | GPUs |
+|---|---|---|
+| `serve-check` | Starts vLLM with both adapters and checks `/health`, `/v1/models`, and `/metrics` | 1 |
+| `gate` | Answers the 200 subset questions, to compare with the saved run | 1 |
+| `perf` | Load test, multi-adapter tests, and bandwidth test | 1 |
+| `m6` | The same load test on the project's own API | 1 |
+| `multi-gpu` | DDP training speed, then tensor parallel against two servers | 2 |
+| `train-gpus` | Training speed on one GPU, DataParallel, and DDP, at 32 rows per step | 2 |
+
+Upload them with the Kaggle CLI, and download each notebook's output. Then score a `gate` run with `scripts/serving_gate.py`, and copy any run into `results/serving/` with `scripts/collect_serving.py`.
+
 ## Testing
 
 ```bash
@@ -294,7 +363,7 @@ uv run python scripts/check_harness.py
 uv run python scripts/bench_api.py
 ```
 
-There are 180 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
+There are 185 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
 
 ## API
 
@@ -344,6 +413,7 @@ Each run reads one settings file, and its manifest records which file it used.
 | `configs/qlora.toml` | QLoRA training with rank 16 |
 | `configs/qlora_r8.toml` | QLoRA training with rank 8 |
 | `configs/serve.toml` | API settings: model, adapter path, databases, and limits |
+| `configs/serve_gpu.toml` | API settings for the GPU load test: float16, and a rate limit high enough for the test |
 | `configs/pgfuzz.toml` | PostgreSQL test database: image, port, roles, and limits |
 
 ## Project Structure
@@ -352,27 +422,28 @@ Each run reads one settings file, and its manifest records which file it used.
 src/text2sql/data/        Spider loading, schema text, and training data
 src/text2sql/models/      Prompt, model loading, training, and generation
 src/text2sql/evaluation/  Official evaluator wrapper, SQL extraction, and error labels
-src/text2sql/serving/     FastAPI app, demo page, and MCP tool
+src/text2sql/serving/     FastAPI app, demo page, MCP tool, and load-test client
 src/text2sql/pgfuzz/      PostgreSQL test database and test queries
 scripts/                  Data, training, generation, scoring, and analysis steps
 configs/                  Settings for each run and for the API
-kaggle/                   Kaggle notebook entry point
-results/                  Scores, predictions, manifests, and error analysis
+kaggle/                   Kaggle notebook entry points for training and serving
+results/                  Scores, predictions, manifests, error analysis, and serving runs
 tests/                    Unit and API tests
-docs/images/              README images
+docs/                     Serving record and README images
 ```
 
 ## Limitations
 
 - Scores are for the Spider dev set only, with one training run per setting. Other databases and question styles may score lower.
 - The model only sees the schema, not the data, so it can guess wrong filter values.
-- The API serves one request at a time, and it is slow on a CPU. Latency was measured on one laptop (Intel i7-1260P, plugged in, Windows power mode "Best performance"), not on a GPU.
+- The API serves one request at a time, and it is slow on a CPU. Its latency was measured on one laptop (Intel i7-1260P, plugged in, Windows power mode "Best performance"). Its load test on a GPU has not run yet.
+- The vLLM numbers come from short sessions on free Kaggle GPUs, with one run per setup. They are not from a server that stays up.
 - The adapter weights are not stored here, so the fine-tuned model must be trained again to serve it.
 - The PostgreSQL check was tested on empty tables with one PostgreSQL version (18.6). The API and demo page still use SQLite.
 
 ## Security
 
-The API has no user login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts. Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. The MCP tool talks only to the program that starts it, through standard input and output, and it never runs SQL. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
+The API has no user login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts. Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. In those notebooks, vLLM listens only on `127.0.0.1`, and the adapters are loaded when it starts, never while it runs. The MCP tool talks only to the program that starts it, through standard input and output, and it never runs SQL. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
 
 ## Author
 

@@ -6,6 +6,7 @@
 import argparse
 import json
 import math
+import os
 import time
 from dataclasses import asdict
 from pathlib import Path
@@ -51,7 +52,8 @@ def build_model(model_cfg: dict, quant: dict, lora: LoraSettings, smoke: bool):
         )
         model = AutoModelForCausalLM.from_pretrained(
             model_cfg["id"], revision=model_cfg["revision"], quantization_config=bnb,
-            dtype=getattr(torch, quant["compute_dtype"]), device_map={"": 0},
+            dtype=getattr(torch, quant["compute_dtype"]),
+            device_map={"": int(os.environ.get("LOCAL_RANK", 0))},
         )
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
     peft_cfg = LoraConfig(
