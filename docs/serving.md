@@ -19,16 +19,16 @@ This page records how the fine-tuned model is served with vLLM on a free Kaggle 
 | KV cache | 316,920 tokens, enough for about 332 requests of 953 tokens at once |
 | GPU memory in use | 13,285 MiB of 15,360 MiB after loading |
 | Time to ready | 250 seconds, including the model download, compilation and graph capture |
-| Sampling defaults | Taken from the model's `generation_config.json` in this run. Later runs use `--generation-config vllm`, as explained in the correctness gate below. |
+| Sampling defaults | Taken from the model's `generation_config.json` in this run. Later runs use `--generation-config vllm`, as explained in the correctness check below. |
 | `/health` | 200 |
 | `/v1/models` | Lists the base model, `sql-r8` and `sql-r16` |
 | `/metrics` | 200, with `vllm:num_requests_running`, `vllm:num_requests_waiting` and `vllm:kv_cache_usage_perc` |
 
 `--max-model-len` comes from the data. The longest dev prompt has 697 tokens, and the output cap is 256. A single test question, sent to `sql-r16`, returned `SELECT count(*) FROM singer`, the same SQL as the saved prediction.
 
-## Correctness gate
+## Correctness check
 
-*Written before the run, as the plan requires, and approved by the owner on 2026-11-12 before the run.*
+*Written before the run.*
 
 Before any speed number is reported, vLLM must give the same answers as the saved predictions. Those predictions came from Transformers and PEFT, with the adapter merged into float16 weights. vLLM applies the adapter separately at run time and uses different GPU kernels. In float16, either difference can change one token in a long answer, so some SQL may differ even when nothing is wrong.
 
@@ -43,14 +43,14 @@ Before any speed number is reported, vLLM must give the same answers as the save
 1. **Exact SQL agreement:** the share of questions where the extracted SQL is the same text as in the saved prediction.
 2. **Execution accuracy (EX)** of the vLLM answers and of the saved answers on the same 200 questions, scored by the project's evaluator.
 
-**The gate passes when both hold:**
+**The check passes when both hold:**
 
 - **EX differs by at most 2 points**, that is, at most 4 of the 200 questions. One question is 0.5 points.
 - **Exact SQL agreement is at least 85%.**
 
-If EX is within 2 points but agreement is below 85%, the gate is recorded as "passed with a note". The differing examples and their likely cause are written down before any speed number is reported.
+If EX is within 2 points but agreement is below 85%, the check is recorded as "passed with a note". The differing examples and their likely cause are written down before any speed number is reported.
 
-If EX differs by more than 2 points, the gate fails. No speed number is reported until the cause is found and recorded.
+If EX differs by more than 2 points, the check fails. No speed number is reported until the cause is found and recorded.
 
 ### First run: failed
 
@@ -75,7 +75,7 @@ The requests set `temperature` to 0, so decoding stayed greedy, but the repetiti
 
 The adapter itself was applied. The vLLM answers match the saved rank-16 answers on 52.5% of the questions, but the saved base-model answers on only 7%.
 
-**Fix.** Every vLLM server now starts with `--generation-config vllm`. vLLM then uses its own defaults, with no repetition penalty. The server log is checked for the line above. The gate is run again with no other change.
+**Fix.** Every vLLM server now starts with `--generation-config vllm`. vLLM then uses its own defaults, with no repetition penalty. The server log is checked for the line above. The check is run again with no other change.
 
 ### Second run: passed
 
