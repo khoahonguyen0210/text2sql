@@ -1,4 +1,4 @@
-"""Kaggle entry point for Task 9.7: DDP training and two-GPU serving on T4 x2."""
+"""Kaggle entry point for the two-GPU tests: training speed, then two ways to serve."""
 
 import json
 import os

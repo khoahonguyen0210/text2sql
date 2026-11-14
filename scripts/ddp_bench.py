@@ -1,7 +1,7 @@
-"""Time QLoRA training steps on one or two GPUs with the same global batch (Task 9.7).
+"""Time QLoRA training steps on one or two GPUs with the same global batch.
 
 Run it with torchrun. Each GPU keeps the per-GPU batch from the config, and gradient
-accumulation is divided by the number of GPUs, so each optimizer step sees the same rows count.
+accumulation is divided by the number of GPUs, so each optimizer step sees the same number of rows.
 --smoke runs a few steps on the CPU without 4-bit, to check the code path.
 """
 

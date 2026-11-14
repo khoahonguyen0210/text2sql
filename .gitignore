@@ -85,19 +85,12 @@ htmlcov/
 # Notebooks
 .ipynb_checkpoints/
 
-# Editors and AI tools
+# Editors
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
-.cursor/
-.cursorignore
-.cursorindexingignore
-.claude/
-CLAUDE.md
-AGENTS.md
-.aider*
 
 # Operating system
 .DS_Store

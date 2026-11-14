@@ -1,11 +1,26 @@
+import json
+import socket
+
 import pytest
 
 from text2sql.paths import ARTIFACTS_DIR
 
 CONNECTION_FILE = ARTIFACTS_DIR / "pgfuzz" / "connection.json"
 
+
+def database_is_up() -> bool:
+    if not CONNECTION_FILE.exists():
+        return False
+    connection = json.loads(CONNECTION_FILE.read_text(encoding="utf-8"))
+    try:
+        socket.create_connection((connection["host"], connection["port"]), timeout=1).close()
+    except OSError:
+        return False
+    return True
+
+
 pytestmark = pytest.mark.skipif(
-    not CONNECTION_FILE.exists(),
+    not database_is_up(),
     reason="needs the local PostgreSQL database (python scripts/pgfuzz_db.py up)",
 )
 

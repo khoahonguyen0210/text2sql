@@ -15,6 +15,7 @@ PATTERNS = {
     "kv_cache_tokens": r"GPU KV cache size: ([\d,]+) tokens",
     "max_concurrency_at_max_len": r"Maximum concurrency for \d+ tokens per request: ([\d.]+)x",
     "engine_init_s": r"init engine \(profile, create kv cache, warmup model\) took ([\d.]+) s",
+    "prefix_caching": r"enable_prefix_caching=(\w+)",
 }
 
 

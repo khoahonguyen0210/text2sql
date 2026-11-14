@@ -94,6 +94,49 @@ def read_gauges(text: str) -> dict[str, float]:
     return totals
 
 
+def read_prefix_cache(text: str) -> dict[str, float]:
+    totals: dict[str, float] = {}
+    for line in text.splitlines():
+        name = line.split("{")[0].split(" ")[0]
+        if name.startswith("vllm:prefix_cache") and not name.endswith("_created"):
+            totals[name] = totals.get(name, 0.0) + float(line.rsplit(" ", 1)[-1])
+    return totals
+
+
+def hit_rate(before: dict[str, float], after: dict[str, float]) -> float | None:
+    delta = {k: v - before.get(k, 0.0) for k, v in after.items()}
+    hits = [v for k, v in delta.items() if "hits" in k]
+    queries = [v for k, v in delta.items() if "queries" in k]
+    if len(hits) != 1 or len(queries) != 1 or not queries[0]:
+        return None
+    return round(hits[0] / queries[0], 4)
+
+
+def shared_prefix(a: list[int], b: list[int]) -> int:
+    n = 0
+    for x, y in zip(a, b, strict=False):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+def expected_hits(items: list[list[int]], warmup: list[list[int]], block: int = 16) -> dict:
+    """Cached prompt tokens if requests run one at a time. Only full blocks are reused."""
+    def cached(tokens: list[int], seen: list[list[int]]) -> int:
+        best = max((shared_prefix(tokens, s) for s in seen), default=0)
+        return min(best, len(tokens) - 1) // block * block
+
+    seen, fresh = list(warmup), 0
+    for tokens in items:
+        fresh += cached(tokens, seen)
+        seen.append(tokens)
+    total = sum(len(t) for t in items)
+    repeated = sum(cached(t, [t]) for t in items)
+    return {"prompt_tokens": total, "fresh": round(fresh / total, 4),
+            "repeated": round(repeated / total, 4)}
+
+
 async def run_level(url: str, model: str, items: list[dict], concurrency: int, max_tokens: int,
                     warmup: list[dict], mode: str = "openai", timeout_s: float = 600.0,
                     poll: bool = True) -> tuple[list[Result], float, list[dict]]:

@@ -1,4 +1,4 @@
-"""Kaggle entry point for Tasks 9.3 to 9.6: load test, M6 baseline, bandwidth, multi-adapter."""
+"""Kaggle entry point for one-GPU tests: load test, the project's API, prefix cache, adapters."""
 
 import asyncio
 import csv
@@ -71,6 +71,19 @@ def gpu_memory_mib() -> list[int]:
     return [int(x) for x in out.stdout.split()] if out.returncode == 0 else []
 
 
+def metrics_text(url: str = "http://127.0.0.1:8000") -> str:
+    try:
+        with urllib.request.urlopen(f"{url}/metrics", timeout=10) as r:
+            return r.read().decode()
+    except Exception:
+        return ""
+
+
+def stop_early(summary: dict) -> bool:
+    return (summary["errors"] > MAX_ERROR_SHARE * summary["requests"]
+            or summary["wall_s"] > MAX_LEVEL_S)
+
+
 class Run:
     def __init__(self, bundle: Path, out: Path):
         self.bundle, self.out = bundle, out
@@ -107,11 +120,12 @@ class Run:
 
     def level(self, folder: str, model: str, items: list[dict], concurrency: int,
               mode: str = "openai", url: str = "http://127.0.0.1:8000",
-              poll: bool = True) -> dict:
+              poll: bool = True, warmup: list[dict] | None = None) -> dict:
         from text2sql.serving.loadtest import run_level, summarize
 
+        warmup = self.warmup if warmup is None else warmup
         results, wall, gauges = asyncio.run(run_level(url, model, items, concurrency, OUTPUT_CAP,
-                                                      self.warmup, mode=mode, poll=poll))
+                                                      warmup, mode=mode, poll=poll))
         where = self.out / folder
         where.mkdir(parents=True, exist_ok=True)
         with (where / f"c{concurrency}.jsonl").open("w") as f:
@@ -136,11 +150,22 @@ class Run:
             summary = self.level(folder, model, self.items, concurrency, mode, url,
                                  poll=mode == "openai")
             levels.append(summary)
-            if (summary["errors"] > MAX_ERROR_SHARE * summary["requests"]
-                    or summary["wall_s"] > MAX_LEVEL_S):
+            if stop_early(summary):
                 summary["stopped_sweep"] = True
                 break
         return levels
+
+    def cache_level(self, folder: str, concurrency: int) -> dict:
+        from text2sql.serving.loadtest import hit_rate, read_prefix_cache, run_level
+
+        asyncio.run(run_level("http://127.0.0.1:8000", "sql-r16", self.warmup, 1, OUTPUT_CAP, [],
+                              poll=False))
+        before = read_prefix_cache(metrics_text())
+        summary = self.level(folder, "sql-r16", self.items, concurrency, warmup=[])
+        after = read_prefix_cache(metrics_text())
+        counters = {k: v - before.get(k, 0.0) for k, v in after.items()}
+        summary["prefix_cache"] = {"counters": counters, "hit_rate": hit_rate(before, after)}
+        return summary
 
 
 def knee(levels: list[dict]) -> int:
@@ -251,11 +276,14 @@ def vllm_part(work: Run, bundle: Path, result: dict, save) -> None:
                                   "0.45") if first else (None, {"ready": False}))
     multi["one_server_per_adapter"] = {"servers": [record_a, record_b]}
     if first and second:
-        split = [{**item, "model": ("sql-r8", "sql-r16")[i % 2],
-                  "url": ("http://127.0.0.1:8000", "http://127.0.0.1:8001")[i % 2]}
-                 for i, item in enumerate(work.items)]
-        multi["one_server_per_adapter"].update(work.level("two_servers", "sql-r16", split,
-                                                          chosen, poll=False))
+        def split(items: list[dict]) -> list[dict]:
+            return [{**item, "model": ("sql-r8", "sql-r16")[i % 2],
+                     "url": ("http://127.0.0.1:8000", "http://127.0.0.1:8001")[i % 2]}
+                    for i, item in enumerate(items)]
+
+        multi["one_server_per_adapter"].update(work.level(
+            "two_servers", "sql-r16", split(work.items), chosen, poll=False,
+            warmup=split(work.warmup)))
         multi["one_server_per_adapter"]["gpu_memory_mib"] = gpu_memory_mib()
     for process in (first, second):
         if process:
@@ -287,6 +315,35 @@ def m6_part(work: Run, bundle: Path, out: Path, result: dict, save) -> None:
         result["m6_server"]["error_tail"] = (out / "m6.log").read_text(errors="replace")[-4000:]
     stop(m6)
     save()
+
+
+def prefix_part(work: Run, result: dict, save) -> None:
+    lora = work.lora_args(["sql-r8", "sql-r16"])
+    tests = result["prefix_cache"] = {}
+    server, record = work.vllm("vllm_prefix_repeated", MODEL, lora)
+    tests["repeated"] = {"servers": [record], "levels": []}
+    if server:
+        for concurrency in LEVELS:
+            summary = work.cache_level("prefix-repeated", concurrency)
+            tests["repeated"]["levels"].append(summary)
+            if stop_early(summary):
+                break
+        stop(server)
+    save()
+    # A new server for each level, so earlier levels leave nothing in the cache.
+    for name, extra in (("fresh", []), ("off", ["--no-enable-prefix-caching"])):
+        tests[name] = {"servers": [], "levels": []}
+        for concurrency in LEVELS:
+            server, record = work.vllm(f"vllm_prefix_{name}_c{concurrency}", MODEL, lora + extra)
+            tests[name]["servers"].append(record)
+            if server is None:
+                break
+            summary = work.cache_level(f"prefix-{name}", concurrency)
+            stop(server)
+            tests[name]["levels"].append(summary)
+            save()
+            if stop_early(summary):
+                break
 
 
 def main() -> None:
@@ -327,6 +384,8 @@ def main() -> None:
     if PLAN == "perf":
         vllm_part(work, bundle, result, save)
     m6_part(work, bundle, out, result, save)
+    if PLAN == "compare":
+        prefix_part(work, result, save)
     print(json.dumps({"run_id": run_id, "plan": PLAN}))
 
 

@@ -16,7 +16,7 @@ BUNDLE_DIR = ROOT / "kaggle" / "bundle"
 DATASET_SLUG = "text2sql-qlora-bundle"
 SERVING_SLUG = "text2sql-serving-bundle"
 SERVING_PLANS = {"serve-check": "serve.py", "gate": "serve.py", "perf": "perf.py",
-                 "m6": "perf.py", "multi-gpu": "multi_gpu.py", "train-gpus": "multi_gpu.py"}
+                 "compare": "perf.py", "multi-gpu": "multi_gpu.py", "train-gpus": "multi_gpu.py"}
 ADAPTERS = ["qlora-r8", "qlora-r16"]
 OUT = "/kaggle/working/artifacts/runs"
 

@@ -140,6 +140,8 @@ Conditions: one Tesla T4, vLLM 0.32.0, Qwen2.5-Coder-1.5B-Instruct at revision `
 
 **Repeat run.** The first perf run, `perf-20261113T060339Z`, stopped later at the merge step because the Kaggle image had an old `torchao` that PEFT refuses. Its vLLM sweep had already finished. At every level, its output tokens per second are within 0.8% of the run above ([`perf-20261113T060339Z.json`](../results/serving/perf-20261113T060339Z.json)).
 
+**Note added later: the prefix cache.** vLLM's prefix cache was on in this run, as it is by default. When a new prompt starts with the same tokens as an earlier one, vLLM reuses the stored keys and values for that start instead of computing them again. Prompts for one database share their schema, and every level sent the same 200 prompts to the same server. So after the first level, almost every prompt was already in the cache. The server log shows a hit rate of about 85% near the end of the first level and about 97% near the end of the sweep. Every vLLM sweep on this page used this method, so they can be compared with each other. The project's API has no such cache, so it is compared with vLLM only after the [prefix cache test](#prefix-cache-plan). That test ran later: with a new server for each level, 64 requests gave 418.2 output tokens per second, and the first load test's 500.3 is 21% higher than that ([prefix cache results](#prefix-cache-results)).
+
 ## Bandwidth analysis
 
 *Same run, `perf-20261113T062801Z`, same GPU.*
@@ -171,9 +173,10 @@ The ceiling also explains the load test curve. With N requests in one batch, one
 | Mixed traffic: `sql-r8` and `sql-r16` in turn, one server | 373.4 | 13.34 | 95.4 | 6,997 | 13,481 MiB |
 | One server per adapter: two servers, each with 45% of GPU memory, same mixed traffic | 222.3 | 7.94 | 150.8 | 12,425 | 13,941 MiB for both |
 
-- **LoRA cost.** At this load, merged weights give 1.68x the output of the adapter (841.3 / 500.3). The adapter is applied at run time on every token.
+- **LoRA cost.** At this load, merged weights give 1.68x the output of the adapter (841.3 / 500.3). The adapter is applied at run time on every token. The adapter row comes from the sweep, where the prompts were already cached, and the merged row from a new server. So the cache favors the adapter here, and the real LoRA cost may be a little larger.
 - **Mixed traffic.** Two adapters in one batch give 25% less output than one adapter (373.4 / 500.3 = 0.75).
-- **One server per adapter.** Both servers fit on the T4, but each one had a much smaller KV cache: 2.33 GiB and 2.01 GiB, against 8.53 GiB for the one shared server. For the same mixed traffic, one shared server gave 1.68x the output of two servers (373.4 / 222.3), and its p95 time was 44% lower.
+- **One server per adapter.** Both servers fit on the T4, each with a much smaller KV cache: 2.33 GiB and 2.01 GiB, against 8.53 GiB for the one shared server. For the same mixed traffic, one shared server gave 1.68x the output of two servers (373.4 / 222.3), and its p95 time was 44% lower.
+- **Why two servers were slower is not known.** Their smaller KV caches were not the limit. On the shared server, the 64 mixed requests filled at most 3.1% of its 316,920 tokens, about 9,800 tokens, and each small server holds 74,619 tokens or more. Three things may play a part, and this run did not separate them. The two servers take turns on one GPU instead of sharing one batch. The shared server had the `sql-r16` prompts in its prefix cache from the sweep, and the two new servers did not. And the 8 warm-up requests all went to the `sql-r8` server under the name `sql-r16`, so they failed, and neither server was warmed up. The warm-up is fixed in the code now, after this run. The prefix cache test later measured the cache part for one adapter: at 64 requests, sending the same prompts again gave 1.21x the output of a new server. So the cache can explain only part of the 1.68x.
 - GPU memory in use is read with `nvidia-smi`. vLLM reserves most of its share at start, so these values follow the memory setting more than the real need.
 
 ## Two GPUs plan
@@ -206,7 +209,7 @@ Both use the same server settings, prompts, output cap, adapter and concurrency 
 
 **Note added after the first two-GPU run.** The plan above assumed that the saved QLoRA runs used one GPU and 16 rows per step. They did not. Both saved runs took 534 optimizer steps for 2 epochs of 8,533 rows, which is 32 rows per step. The Kaggle session had two T4s, and when one Python process sees two GPUs, the Hugging Face `Trainer` splits each batch across both with `torch.nn.DataParallel`. So each step used 2 rows x 2 GPUs x 8 accumulation steps. The learning rate schedule confirms this: it reached zero at step 534.
 
-The first two-GPU run used 16 rows per step, as planned. Its results are below. A second run, the `train-gpus` notebook, measures three setups at 32 rows per step to match the saved runs. **It has not run yet.**
+The first two-GPU run used 16 rows per step, as planned. Its results are below. A second run, the `train-gpus` notebook, measures three setups at 32 rows per step to match the saved runs. It ran later, and it showed that this note is wrong about `DataParallel`: see [training at 32 rows per step](#two-gpus-training-at-32-rows-per-step).
 
 | Setup | Launch | Rows per step |
 |---|---|---|
@@ -265,15 +268,111 @@ Conditions: two Tesla T4s, vLLM 0.32.0, the same model, adapter, prompts, output
 
 **Answer: how much faster is training on two GPUs?** With the same 16 rows per step, DDP on two T4s trained 1.90x as fast as one T4, a scaling efficiency of 95%. NCCL kernels took at most 4.7% to 12.2% of step time.
 
-## The project's API: not measured yet
+## Two GPUs: training at 32 rows per step
 
-The project's API did not start in `perf-20261113T062801Z`. The Kaggle image had an older `sqlglot`, which lacks the `Attach` expression that the SQL check imports. The error is saved in [`perf-20261113T062801Z.json`](../results/serving/perf-20261113T062801Z.json) under `m6_server`.
+*Run `train-gpus-20261114T004447Z`, saved in [`train-gpus-20261114T004447Z.json`](../results/serving/train-gpus-20261114T004447Z.json). The three setups ran in the same session, with 43 optimizer steps each: 5 warm-up steps, 35 timed steps, then 3 steps under `torch.profiler`.*
 
-The `m6` notebook now installs `sqlglot==30.23.0`, the version used for training, and runs only this part, with the same client, prompts, output cap and concurrency levels as vLLM. Until it runs, the only numbers for the API are from the laptop CPU in the README, and no ratio between vLLM and the API is reported.
+| Setup | What ran | Median step time | Samples/s | Speedup | Peak memory per GPU |
+|---|---|---|---|---|---|
+| One GPU | 2 rows x 16 accumulation steps on GPU 0 | 15.39 s | 1.92 | 1.00x | 6.99 GB |
+| One process, two GPUs visible (how the saved runs trained) | 4 rows x 8 accumulation steps, all on GPU 0 | 14.24 s | 2.15 | 1.12x | 11.96 GB and 0 GB |
+| DDP, two GPUs | 2 rows x 8 accumulation steps x 2 GPUs | 7.79 s | 3.77 | **1.96x** | 7.20 GB and 7.05 GB |
 
-## Still to run
+- **The `Trainer` did not use `DataParallel`.** With two GPUs visible to one process, it took 2 rows per device for 2 devices, 4 rows per pass, but ran the whole pass on GPU 0. The model it trained was the plain PEFT model, not a `DataParallel` wrapper, and PyTorch reported no memory used on GPU 1. The note in the plan above is wrong on this point.
+- **So the saved QLoRA runs trained on one T4**, with 4 rows x 8 accumulation steps = 32 rows per step. Their peak memory, 12.1 GB, matches the 11.96 GB here, and the README's "one T4 GPU" is right. The 1.12x gain comes from the larger pass on one GPU, not from the second GPU.
+- **The logged loss is doubled in that setup.** At the first steps, both setups see the same rows with the same weights, and the logged loss is twice the one-GPU loss: 0.5463 against 0.2731 at step 1, and 0.7780 against 0.3890 at step 2. The saved runs used the same setup and the same `transformers` version, so their logged losses are most likely doubled too. The scores in the README come from the saved adapters, measured directly, so they do not depend on the logged loss.
+- **DDP** trained 1.96x as fast as one GPU, a scaling efficiency of 98%. Over the last 10 steps, the mean loss was 0.2427 on both.
+- **NCCL time** in the 3 profiled steps was 0.4% of step time on GPU 0 and 22.9% on GPU 1. An NCCL kernel also counts the time it waits for the other GPU, so the larger share most likely shows waiting rather than data transfer.
+- Training groups rows of similar length, so step time falls during a run. DDP sees the rows in a different order from one GPU, so part of its speedup may come from different rows.
 
-| Notebook | What it measures | Needed for |
-|---|---|---|
-| `m6` | The project's API on one T4 under the same load test | Comparing vLLM with the project's API |
-| `train-gpus` | One GPU, DataParallel and DDP at 32 rows per step | Training speed at the saved runs' batch size |
+**Answer: how much faster is training on two GPUs at the saved runs' batch size?** With 32 rows per step, DDP on two T4s trained 1.96x as fast as one T4. Running one process with both GPUs visible gave only 1.12x, because the second GPU was never used.
+
+## The project's API against vLLM
+
+*Run `compare-20261114T004434Z`, saved in [`compare-20261114T004434Z.json`](../results/serving/compare-20261114T004434Z.json), with rows for every request in [`compare-20261114T004434Z/`](../results/serving/compare-20261114T004434Z/). The API and vLLM ran in the same session on the same T4, one after the other.*
+
+The first try, in `perf-20261113T062801Z`, failed to start: the Kaggle image had an older `sqlglot`, which lacks the `Attach` expression that the SQL check imports. The `compare` notebook installs `sqlglot==30.23.0`, the version used for training.
+
+Conditions: the same client, prompts, output cap and levels as the load test. The API runs the rank-16 adapter merged into float16 weights, as it loads it, one request at a time. Merged weights are faster than the adapter (see the multi-adapter results), so this favors the API a little. vLLM runs the adapter as LoRA, with a new server for each level: the "fresh" case of the prefix cache test below. Both gave 28.2 output tokens per answer on average, and no request failed.
+
+| Requests at once | API: tokens/s | API: p50 / p95 (ms) | vLLM: tokens/s | vLLM: p50 / p95 (ms) | vLLM / API |
+|---|---|---|---|---|---|
+| 1 | 26.0 | 774 / 2,487 | 25.9 | 812 / 2,528 | 1.0x |
+| 2 | 26.1 | 1,915 / 4,321 | 49.0 | 856 / 2,584 | 1.9x |
+| 4 | 26.1 | 3,991 / 7,761 | 90.0 | 894 / 2,708 | 3.4x |
+| 8 | 26.3 | 8,255 / 13,946 | 154.2 | 1,004 / 2,990 | 5.9x |
+| 16 | 26.2 | 16,626 / 22,453 | 237.4 | 1,205 / 3,792 | 9.1x |
+| 32 | 25.9 | 32,103 / 41,947 | 332.9 | 1,718 / 5,006 | 12.9x |
+| 64 | 26.1 | 57,790 / 82,600 | 418.2 | 2,698 / 6,736 | **16.0x** |
+
+- **The API does one request at a time.** Its output stays at about 26 tokens per second at every level, and extra requests wait in line. At 64 requests at once, the median request took 57.8 s, and p95 was 82.6 s.
+- **vLLM puts the requests into one batch.** At 1 request, both run at the same speed. At 64, vLLM gave 16.0x the output of the API, with a p95 of 6.7 s. With its prefix cache off, it still gave 6.3x (164.4 tokens/s).
+- The API started in 60 s and used 3,255 MiB of GPU memory. vLLM reserves most of the GPU at start (13,611 MiB) and took 90 to 155 s to start.
+
+**Answer: vLLM or the project's API?** For one user at a time, they are the same speed on a T4. Under load, the API is saturated from the first request, while vLLM gave 16x its output at 64 requests at once.
+
+## Prefix cache plan
+
+*Written before the run.*
+
+Every prompt starts with the same 46-token instruction, then the schema of its database, and the question comes last. So two prompts for the same database differ only at the end. vLLM stores the keys and values of each prompt in blocks of 16 tokens, and a later prompt can reuse every full block that it shares from the start.
+
+**Expected hit rate, from the prompts alone.** `scripts/prefix_share.py` reads the same 200 prompts and 8 warm-up prompts, in the same order, with the same tokenizer:
+
+| Case | Share of prompt tokens that can come from the cache |
+|---|---|
+| A new server: a prompt reuses only what earlier prompts share with it | 87.0% |
+| Every prompt sent before, as in the load test above | 97.1% |
+
+These assume one request at a time. With many requests at once, two prompts for the same database can start together, before either is cached, so the measured rate may be lower. The server log of the load test already fits these numbers: about 85% during the first level, and about 97% by the end.
+
+**Setup**
+
+| Setting | Value |
+|---|---|
+| Notebook | `compare`, after the project's API, in the same session on one T4 |
+| Server | The same settings as the load test above, with both adapters loaded. Requests go to `sql-r16`. |
+| Prompts, output cap, levels | The same as the load test above: 200 prompts, 256 tokens, 1 to 64 requests at once |
+| Warm-up | The same 8 warm-up requests before each level. The prefix cache counters in `/metrics` are read after the warm-up and again after the level. |
+
+| Case | How it runs |
+|---|---|
+| Repeated | One server for all levels, as in the load test above |
+| Fresh | A new server for each level, so each level starts with only the warm-up prompts in the cache |
+| Off | A new server for each level, started with `--no-enable-prefix-caching` |
+
+**Measured:** the same numbers as the load test, plus the hit rate of each level.
+
+**How the results will be read**
+
+- **Repeated** against the load test above: the same method in a new session, which shows how much the numbers move between sessions.
+- **Fresh** against repeated: how much of the speed above came from sending the same prompts again.
+- **Off** against fresh: what the cache gives when prompts share only the instruction and the schema, as with real users.
+- **The project's API** is compared with the fresh case, the normal way to run vLLM, and with the off case.
+
+## Prefix cache results
+
+*Same run, `compare-20261114T004434Z`, same T4. 15 vLLM servers: one for the repeated case, and a new one for each level in the fresh and off cases. The server logs show `enable_prefix_caching=True` for the repeated and fresh servers, and `False` for all 7 off servers.*
+
+**Hit rate.** Each level sends 60,321 prompt tokens. In the fresh case, 52,480 of them came from the cache at every level, 87.0%. That is the same count, to the token, as the estimate written before the run. The estimate assumed one request at a time, and 64 at once did not change the count. The repeated case had 87.0% at its first level and 97.1% at every later level, again as estimated.
+
+| Requests at once | Repeated: tokens/s | Fresh: tokens/s | Off: tokens/s | Fresh: TTFT p50 (ms) | Off: TTFT p50 (ms) | Fresh: TPOT p50 (ms) | Off: TPOT p50 (ms) | Fresh / off |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 25.9 | 25.9 | 24.0 | 86.6 | 146.2 | 36.5 | 36.5 | 1.08x |
+| 2 | 50.2 | 49.0 | 42.4 | 122.1 | 204.9 | 37.2 | 39.1 | 1.16x |
+| 4 | 94.0 | 90.0 | 69.8 | 132.0 | 214.6 | 38.9 | 46.3 | 1.29x |
+| 8 | 167.8 | 154.2 | 103.2 | 142.2 | 266.8 | 43.0 | 62.6 | 1.49x |
+| 16 | 275.5 | 237.4 | 132.8 | 172.6 | 384.9 | 51.5 | 95.4 | 1.79x |
+| 32 | 400.0 | 332.9 | 153.4 | 227.3 | 707.3 | 67.8 | 171.1 | 2.17x |
+| 64 | 506.3 | 418.2 | 164.4 | 324.8 | 1,331.4 | 91.0 | 313.4 | **2.54x** |
+
+- **Repeated against the first load test.** In this new session, the repeated case came within 1.2% of `perf-20261113T062801Z` at every level.
+- **Fresh against repeated.** At 1 request, they are the same. At 64, repeated gave 1.21x the output of fresh (506.3 against 418.2 tokens/s). So the first load test's numbers at high load are too high for real traffic, and the fresh numbers are the ones to use.
+- **Off against fresh.** The cache helps more as load grows: 1.08x the output at 1 request, 2.54x at 64. Without it, the GPU computes all 60,321 prompt tokens of a level. With it, the GPU computes only 7,841. At 64 requests, these prompt tokens share each step with the decoding of the other requests. So without the cache, the time per output token rose to 313.4 ms, against 91.0 ms with it, and up to 51 requests waited in vLLM's queue, against 6.
+- **Why it matters here.** A Spider prompt is mostly the schema. Each level has 60,321 prompt tokens and only about 5,640 output tokens. A real text-to-SQL service also gets many questions about the same databases.
+
+**Answer: how much does the prefix cache give?** With a new server and real Spider prompts, 87% of prompt tokens came from the cache. That gave 1.08x the output at 1 request and 2.54x at 64 requests at once.
+
+## Not done
+
+The optional CPU package (the merged adapter converted to GGUF and run with llama.cpp) was not built.

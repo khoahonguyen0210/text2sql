@@ -5,7 +5,15 @@ import httpx
 import pytest
 
 from text2sql.serving import loadtest
-from text2sql.serving.loadtest import Result, percentiles, read_gauges, summarize
+from text2sql.serving.loadtest import (
+    Result,
+    expected_hits,
+    hit_rate,
+    percentiles,
+    read_gauges,
+    read_prefix_cache,
+    summarize,
+)
 
 METRICS = """# HELP vllm:num_requests_running running
 vllm:num_requests_running{model_name="base"} 3.0
@@ -94,3 +102,25 @@ def test_each_request_can_pick_its_adapter_and_server(mock_client):
              {"id": "2", "prompt": "q", "model": "sql-r16", "url": "http://two"}]
     asyncio.run(loadtest.run_level("http://test", "base", items, 1, 16, [], poll=False))
     assert seen == [("one", "sql-r8"), ("two", "sql-r16")]
+
+
+def test_prefix_cache_counters_give_the_hit_rate():
+    before = read_prefix_cache(
+        'vllm:prefix_cache_queries_total{model_name="base"} 100.0\n'
+        'vllm:prefix_cache_queries_created{model_name="base"} 1763000000.0\n'
+        'vllm:prefix_cache_hits_total{model_name="base"} 20.0\n')
+    after = read_prefix_cache(
+        'vllm:prefix_cache_queries_total{model_name="base"} 300.0\n'
+        'vllm:prefix_cache_hits_total{model_name="base"} 170.0\n' + METRICS)
+    assert set(after) == {"vllm:prefix_cache_queries_total", "vllm:prefix_cache_hits_total"}
+    assert hit_rate(before, after) == 0.75
+    assert hit_rate({}, {}) is None
+
+
+def test_expected_hits_count_only_full_blocks():
+    schema = list(range(40))
+    first, second = schema + [100, 101], schema + [200, 201, 202]
+    result = expected_hits([first, second], warmup=[], block=16)
+    assert result["prompt_tokens"] == 85
+    assert result["fresh"] == round(32 / 85, 4)
+    assert result["repeated"] == round((32 + 32) / 85, 4)
