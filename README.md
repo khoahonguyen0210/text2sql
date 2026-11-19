@@ -2,15 +2,16 @@
 
 # text2sql
 
-**Ask a question about a database in plain English and get SQL back. A small open model, fine-tuned with QLoRA, writes the query, a safety check makes sure it can only read data, and the official Spider evaluator scores the results.**
+**Ask a question about a database in plain English and get SQL back. A small open model, fine-tuned with QLoRA, writes the query, the official Spider evaluator scores it, and vLLM serves it to many users at once on one free GPU. A safety check makes sure every query can only read data.**
 
 [![CI](https://github.com/khoahonguyen0210/text2sql/actions/workflows/ci.yml/badge.svg)](https://github.com/khoahonguyen0210/text2sql/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
+![CUDA](https://img.shields.io/badge/CUDA-76B900?logo=nvidia&logoColor=white)
 ![Transformers](https://img.shields.io/badge/Transformers-FFD21E?logo=huggingface&logoColor=black)
 ![PEFT](https://img.shields.io/badge/PEFT_QLoRA-FFD21E?logo=huggingface&logoColor=black)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![vLLM](https://img.shields.io/badge/vLLM-30A2FF)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
@@ -39,20 +40,19 @@ text2sql fine-tunes a small open model, [Qwen2.5-Coder-1.5B-Instruct](https://hu
 
 The project uses [Spider 1.0](https://yale-lily.github.io/spider), a public benchmark of questions and SQL queries over 166 databases on topics such as concerts, flights, and pets. The model trains on 146 of these databases and is tested on the other 20, which it never sees during training.
 
-The project also looks at serving: how fast the model answers many requests at once, why batching helps, how much time it saves to reuse the part of each prompt that repeats, and what it costs to serve two fine-tuned versions on one GPU.
+The other half of the project is serving: how fast the model answers many requests at once, and why. On one free T4 GPU, vLLM gives 16 times the output of the project's own API with 64 requests at once. Reusing the part of each prompt that repeats gives 2.5 times more output, and training on two GPUs with PyTorch DDP is 1.96 times as fast as on one. Before any speed test, vLLM's answers are checked against the saved run, and the record says what was expected before each test ran.
 
 ## Key Features
 
 - **Plain-English questions** — Pick a database, type a question, and get SQL back with a safety check. The demo page shows the question, the SQL, and the result rows in one window.
+- **Fast serving** — vLLM serves the fine-tuned model on one free T4 GPU. With 64 requests at once, it gives 16 times the output of the project's own API, with a p95 of 6.7 s against 82.6 s.
 - **Fair comparison** — The base model and the fine-tuned model get the same prompt, the same schema text, and the same decoding settings. Only the weights change.
-- **Official scoring** — Scores come from the official Spider evaluator, pinned to one version. As a check, the correct SQL is scored first and must get 100%.
-- **A stricter second score** — Each query also runs on many extra copies of each database with different data. This catches queries that are right only by chance.
+- **Official scoring** — Scores come from the official Spider evaluator, pinned to one version, and the correct SQL must score 100% first. A stricter second score runs each query on many extra copies of each database, to catch queries that are right only by chance.
 - **Low-cost training** — The base model loads in 4-bit, and only a small set of extra weights, a LoRA adapter, is trained. A full run takes about 2 hours on one T4 GPU.
 - **Traceable runs** — Every run saves a manifest with the model version, prompt hash, data hashes, settings, hardware, and timings.
 - **Error analysis** — Wrong answers are labeled by type, such as a wrong column or a wrong table, and two runs are compared question by question.
 - **Read-only SQL** — Only one read-only `SELECT` is accepted. Databases open in read-only mode, and slow queries are stopped. A second version of the check works with PostgreSQL.
 - **SQL for AI agents** — Through MCP, an AI agent can ask the model for SQL. It gets the SQL and the safety result back, but the query never runs, so the agent has to check it first.
-- **Fast serving** — vLLM serves the fine-tuned model on one free T4 GPU. With 64 requests at once, it gives 16 times the output of the project's own API.
 
 ## How It Works
 
@@ -146,43 +146,33 @@ The fine-tuned model is also served with [vLLM](https://github.com/vllm-project/
 
 **vLLM against the project's API.** Each test level sends the same 200 dev questions. A fixed number of users each send a new request as soon as their last one returns, and answers are capped at 256 tokens. Both ran in the same session on the same T4.
 
-| Requests at once | vLLM: output tokens/s | vLLM: p95 | Project's API: output tokens/s | Project's API: p95 |
-|---|---|---|---|---|
-| 1 | 25.9 | 2.5 s | 26.0 | 2.5 s |
-| 8 | 154.2 | 3.0 s | 26.3 | 13.9 s |
-| 64 | **418.2** | **6.7 s** | 26.1 | 82.6 s |
+<div align="center">
+
+![Serving results](docs/images/serving.png)
+
+</div>
+
+| Requests at once | vLLM: output tokens/s | vLLM: first token, p50 | vLLM: each later token, p50 | vLLM: p95 | Project's API: output tokens/s | Project's API: p95 |
+|---|---|---|---|---|---|---|
+| 1 | 25.9 | 87 ms | 36.5 ms | 2.5 s | 26.0 | 2.5 s |
+| 8 | 154.2 | 142 ms | 43.0 ms | 3.0 s | 26.3 | 13.9 s |
+| 64 | **418.2** | **325 ms** | **91.0 ms** | **6.7 s** | 26.1 | 82.6 s |
 
 The API answers one request at a time, so its output stays at 26 tokens/s and the other requests wait in line. vLLM groups them into one batch. With 64 requests at once, it produced 16 times as much output, and no request failed.
 
+In a bigger batch, each request gets less of each step, so its tokens come more slowly, 91 ms against 36.5 ms, while the GPU does far more work in total. The API does not stream, so its users see nothing until the whole answer is ready.
+
 **Why batching helps.** To produce each new token, the GPU reads all 3.09 GB of model weights from memory. The T4 copied memory at 241 GB/s in a test, so one request at a time can reach at most 78 tokens/s. It reached 27.2 tokens/s, 35% of that limit. A batch shares each read of the weights among all its requests, which is how 64 requests reached 418 tokens/s.
 
-**Reusing repeated prompt text.** Every prompt starts with the same instructions and the schema of its database. Only the question at the end changes. vLLM keeps the work already done for the start of earlier prompts and reuses it, which is called a prefix cache. On a new server, 87% of prompt tokens came from the cache, exactly as predicted from the prompts before the test. With 64 requests at once, turning the cache off cut output from 418 to 164 tokens/s.
+**Reusing repeated prompt text.** Every prompt starts with the same instructions and the schema of its database. Only the question at the end changes. vLLM keeps the work already done for the start of earlier prompts and reuses it, which is called a prefix cache. On a new server, 87% of prompt tokens came from the cache, exactly as predicted from the prompts before the test. With 64 requests at once, turning the cache off cut output from 418 to 164 tokens/s. Without it, the GPU processed every full prompt again, so each later token took 313 ms instead of 91 ms.
 
-**Two adapters on one GPU** (output tokens/s with 64 requests at once):
+**More tests.** These ran at 64 requests at once, before the prefix cache test. Some of their servers had already seen the same prompts, which adds about 20% at this load, so their numbers are higher than in the table above, and the gaps between them are rough.
 
-| Setup | Output tokens/s |
-|---|---|
-| Rank-16 adapter merged into the weights | 841.3 |
-| Rank-16 adapter alone | 500.3 |
-| Rank-8 and rank-16 adapters, mixed, on one server | 373.4 |
-| The same mixed requests, one server for each adapter | 222.3 |
+- **Two adapters on one GPU** — Merging the rank-16 adapter into the weights gave 1.68 times the output of keeping it separate (841 against 500 tokens/s). For mixed rank-8 and rank-16 requests, one shared server gave 1.68 times the output of one server for each adapter.
+- **Two GPUs for serving** — One server split across both T4s (tensor parallel) gave 640 tokens/s, and two servers, one on each GPU, gave 616. With one request, the split server was 1.4 times as fast.
+- **Two GPUs for training** — PyTorch DDP was 1.96 times as fast as one GPU, a scaling efficiency of 98%. The saved runs had two GPUs in their session but used only one: with a single process, the trainer ran every row on the first GPU.
 
-This test ran before the prefix cache test. The second and third rows ran on a server that had already seen the same prompts, which raises output at 64 requests by about 20%. The first and last rows ran on new servers.
-
-- **Keeping the adapter separate costs speed.** Merging it into the weights gave 1.68 times the output, and the true gap is likely larger, since the adapter row had the cache's help.
-- **One shared server beat two servers.** For the same mixed requests, it gave 1.68 times the output. Memory was not the reason, because the shared server used only 3% of its memory for requests. Part of the gap comes from the cache, and the rest was not measured.
-
-**Two GPUs** (output tokens/s, two T4s in one Kaggle session):
-
-| Setup | 1 request | 64 requests |
-|---|---|---|
-| One GPU | 25.8 | 500.3 |
-| One server split across both GPUs (tensor parallel) | **36.0** | **639.5** |
-| Two servers, one on each GPU | 26.0 | 616.2 |
-
-Each setup in this table used one server for all levels and got the same prompts again at each level, so its numbers at 64 requests are about 20% higher than a new server gives. Compare the rows with each other, not with the first table.
-
-Training also ran on both GPUs with PyTorch DDP. At the saved runs' 32 rows per step, it was 1.96 times as fast as one GPU, a scaling efficiency of 98%. The saved runs had two GPUs in their session but used only one: with a single process, the trainer ran every row on the first GPU.
+Each of these has its full table, its notes, and its NCCL timing in [`docs/serving.md`](docs/serving.md).
 
 ## SQL Safety
 
@@ -258,16 +248,7 @@ The answer has the SQL, its safety check, and how long it took (part of a real r
 
 ### How the training data is built
 
-| Step | Examples |
-|---|---|
-| Loaded from Spider | 8,659 |
-| Exact duplicates removed | 42 |
-| Removed because the same question and SQL are in the dev set | 2 |
-| Final training set | 8,615 |
-| Left out because they are longer than 1,536 tokens | 82 |
-| Used in training | **8,533** |
-
-The leak check also found 10 training queries and 7 training questions that match a dev query or a dev question. Training and dev use different databases, so a short query such as `SELECT count(*) FROM employee` asks about different data, and these rows were kept. Only the 2 rows where both the question and the SQL match were removed. The full record, with hashes and counts for each step, is in [`data_manifest.json`](results/data_manifest.json).
+Of the 8,659 Spider training examples, 42 exact duplicates and 2 examples with the same question and SQL as a dev example were removed. Another 82 were left out because they are longer than 1,536 tokens, so **8,533** were used in training. Some short training queries, such as `SELECT count(*) FROM employee`, also appear in the dev set, but they were kept, because training and dev use different databases. The full record, with hashes and counts for each step, is in [`data_manifest.json`](results/data_manifest.json).
 
 ## Getting Started
 
@@ -343,18 +324,7 @@ uv run python scripts/serving_prompts.py
 uv run python scripts/kaggle_bundle.py --user <your-kaggle-name> --serving
 ```
 
-The first command writes the 1,034 dev prompts with the same template as the saved runs. The second packs the adapters, prompts, and code into a private Kaggle dataset, with one notebook folder per test in `kaggle/bundle/serving/kernels/`:
-
-| Notebook | What it does | GPUs |
-|---|---|---|
-| `serve-check` | Starts vLLM with both adapters and checks `/health`, `/v1/models`, and `/metrics` | 1 |
-| `gate` | Answers the 200 test questions, to compare with the saved run | 1 |
-| `perf` | Load test, two-adapter tests, and memory speed test | 1 |
-| `compare` | The same load test on the project's own API, then vLLM with the prefix cache on and off | 1 |
-| `multi-gpu` | Training speed with DDP, then one server split across two GPUs against two servers | 2 |
-| `train-gpus` | Training speed on one GPU and on two, at 32 rows per step | 2 |
-
-Upload them with the Kaggle CLI, and download each notebook's output. Then score a `gate` run with `scripts/serving_gate.py`, and copy any run into `results/serving/` with `scripts/collect_serving.py`.
+The first command writes the 1,034 dev prompts with the same template as the saved runs. The second packs the adapters, prompts, and code into a private Kaggle dataset, with one notebook per test. What each notebook does, and how to collect its results, is in [`docs/serving.md`](docs/serving.md#running-the-tests).
 
 ## Checking the Scores
 
@@ -451,6 +421,7 @@ Possible next steps:
 
 - Test on [BIRD](https://bird-bench.github.io/), a harder benchmark with larger databases.
 - Measure a server that stays up for hours, not only short Kaggle sessions.
+- Compare serving speed and accuracy with 4-bit weights and with speculative decoding.
 - Let the API and demo page use PostgreSQL, not only SQLite.
 
 ## Limitations

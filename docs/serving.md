@@ -376,3 +376,18 @@ These assume one request at a time. With many requests at once, two prompts for 
 ## Not done
 
 The optional CPU package (the merged adapter converted to GGUF and run with llama.cpp) was not built.
+
+## Running the tests
+
+The README's [Getting Started](../README.md#7-run-the-serving-tests-optional) shows how to build the Kaggle bundle. It has one notebook folder per test in `kaggle/bundle/serving/kernels/`:
+
+| Notebook | What it does | GPUs |
+|---|---|---|
+| `serve-check` | Starts vLLM with both adapters and checks `/health`, `/v1/models`, and `/metrics` | 1 |
+| `gate` | Answers the 200 test questions, to compare with the saved run | 1 |
+| `perf` | Load test, two-adapter tests, and memory speed test | 1 |
+| `compare` | The same load test on the project's own API, then vLLM with the prefix cache on and off | 1 |
+| `multi-gpu` | Training speed with DDP, then one server split across two GPUs against two servers | 2 |
+| `train-gpus` | Training speed on one GPU and on two, at 32 rows per step | 2 |
+
+Upload them with the Kaggle CLI, and download each notebook's output. Then score a `gate` run with `scripts/serving_gate.py`, and copy any run into `results/serving/` with `scripts/collect_serving.py`.
