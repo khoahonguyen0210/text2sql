@@ -1,0 +1,72 @@
+{
+  "run_id": "final-20261231T182853Z",
+  "started_at": "2026-12-31T18:28:53Z",
+  "task": "agent",
+  "split": "dev",
+  "subset": "full",
+  "example_count": 1034,
+  "data": {
+    "questions_sha256": "7ec43dc910146196d03bdd10b7429d5b98ce12eaeae290fe738f3c4162cd47dc"
+  },
+  "model": {
+    "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+    "dtype": "float16",
+    "adapter": "sql-r16"
+  },
+  "agent": {
+    "planner": "base",
+    "writer": "sql-r16",
+    "fixer": "base",
+    "max_fixes": 3,
+    "fix_temperatures": [
+      0.0,
+      0.5,
+      0.8
+    ],
+    "pick_tables": false
+  },
+  "prompt": {
+    "version": "v1",
+    "schema_style": "ddl",
+    "include_foreign_keys": true,
+    "hash": "9509d91ab66deabd",
+    "agent_hash": "ce7f63cd24494d49"
+  },
+  "decoding": {
+    "max_new_tokens": 256,
+    "do_sample": false,
+    "num_beams": 1,
+    "repetition_penalty": 1.0
+  },
+  "workers": 24,
+  "environment": {
+    "hardware": {
+      "os": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+      "python": "3.12.16",
+      "machine": "x86_64",
+      "cpu": null,
+      "torch_threads": 24,
+      "cuda_available": false
+    },
+    "packages": {
+      "torch": "2.14.1+cpu",
+      "transformers": "5.20.0",
+      "peft": "0.21.2",
+      "accelerate": "1.15.0",
+      "bitsandbytes": null,
+      "tokenizers": "0.23.3",
+      "sqlglot": "30.23.0",
+      "nltk": "3.10.3",
+      "sqlparse": "0.6.0",
+      "fastapi": "0.143.2"
+    },
+    "git": {
+      "commit": "8e0040f6139ef3fb46e6b6dfa2e2b9e9e0bdaa6e",
+      "dirty": true
+    }
+  },
+  "finished_at": "2026-12-31T18:29:35Z",
+  "generation_seconds": 38.6,
+  "predictions_sha256": "efa18a28eb4f34ecde4665232721fd83442e79105b92141dea3a70d0092ca4af"
+}

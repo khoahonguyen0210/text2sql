@@ -1,0 +1,116 @@
+{
+  "benchmark": "Spider 1.0",
+  "run_id": "agent-20261231T181316Z",
+  "subset": "full",
+  "model": {
+    "id": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "revision": "2e1fd397ee46e1388853d2af2c993145b0f1098a",
+    "dtype": "float16",
+    "adapter": "sql-r16"
+  },
+  "prompt": {
+    "version": "v1",
+    "schema_style": "ddl",
+    "include_foreign_keys": true,
+    "hash": "9509d91ab66deabd",
+    "agent_hash": "ce7f63cd24494d49"
+  },
+  "decoding": {
+    "max_new_tokens": 256,
+    "do_sample": false,
+    "num_beams": 1,
+    "repetition_penalty": 1.0
+  },
+  "predictions_file": "artifacts/runs/agent-20261231T181316Z/predictions.jsonl",
+  "predictions_sha256": "3a173c4247b3003a3cf74102acfab6be4c9728283f95cf0b3be6aea3435d3c29",
+  "scored_at": "2026-12-31T18:31:15Z",
+  "split": "dev",
+  "example_count": 1034,
+  "db_set": "testsuite",
+  "headline_metric": "TS",
+  "scores": {
+    "TS": 0.6934235976789168,
+    "EM": 0.6847195357833655
+  },
+  "correct": {
+    "TS": 717,
+    "EM": 708
+  },
+  "by_hardness": {
+    "easy": {
+      "count": 248,
+      "exec": 0.8951612903225806,
+      "exact": 0.8870967741935484
+    },
+    "medium": {
+      "count": 446,
+      "exec": 0.7242152466367713,
+      "exact": 0.7174887892376681
+    },
+    "hard": {
+      "count": 174,
+      "exec": 0.5517241379310345,
+      "exact": 0.5172413793103449
+    },
+    "extra": {
+      "count": 166,
+      "exec": 0.4578313253012048,
+      "exact": 0.46987951807228917
+    },
+    "all": {
+      "count": 1034,
+      "exec": 0.6934235976789168,
+      "exact": 0.6847195357833655
+    }
+  },
+  "official_cli": {
+    "easy": {
+      "count": 248,
+      "exec": 0.895,
+      "exact": 0.887
+    },
+    "medium": {
+      "count": 446,
+      "exec": 0.724,
+      "exact": 0.717
+    },
+    "hard": {
+      "count": 174,
+      "exec": 0.552,
+      "exact": 0.517
+    },
+    "extra": {
+      "count": 166,
+      "exec": 0.458,
+      "exact": 0.47
+    },
+    "all": {
+      "count": 1034,
+      "exec": 0.693,
+      "exact": 0.685
+    }
+  },
+  "per_example_matches_official_cli": true,
+  "contract": {
+    "expected": 1034,
+    "received": 1034,
+    "missing": [],
+    "duplicates": [],
+    "unknown": [],
+    "db_mismatch": [],
+    "ok": true
+  },
+  "extraction_status": {
+    "ok": 1034
+  },
+  "screen_status": {
+    "ok": 991,
+    "exec_error": 43
+  },
+  "evaluator": {
+    "repo": "https://github.com/taoyds/test-suite-sql-eval",
+    "commit": "e97acc546ecbee8fa27fa8dbf025ef61493a876c",
+    "options": "--etype all (no --plug_value, no --keep_distinct)"
+  },
+  "scoring_seconds": 30.2
+}

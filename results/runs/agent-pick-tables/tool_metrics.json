@@ -1,0 +1,12 @@
+{
+  "questions": 1034,
+  "tool_calls": 3134,
+  "right_tool_calls": 3062,
+  "right_tool_call_rate": 0.97702616464582,
+  "all_calls_right": 1013,
+  "all_calls_right_rate": 0.9796905222437138,
+  "needed_tables_described": 1003,
+  "needed_tables_described_rate": 0.9700193423597679,
+  "first_query_failed": 86,
+  "runs_after_fixing": 43
+}

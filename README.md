@@ -52,6 +52,7 @@ The other half of the project is serving: how fast the model answers many reques
 - **Traceable runs** — Every run saves a manifest with the model version, prompt hash, data hashes, settings, hardware, and timings.
 - **Error analysis** — Wrong answers are labeled by type, such as a wrong column or a wrong table, and two runs are compared question by question.
 - **Read-only SQL** — Only one read-only `SELECT` is accepted. Databases open in read-only mode, and slow queries are stopped. A second version of the check works with PostgreSQL.
+- **An agent that fixes its own errors** — A LangGraph agent reads the schema, writes the SQL, runs it, and uses the error message to fix a failed query, up to 3 times.
 - **SQL for AI agents** — Through MCP, an AI agent can ask the model for SQL. It gets the SQL and the safety result back, but the query never runs, so the agent has to check it first.
 
 ## How It Works
@@ -111,6 +112,54 @@ The model is tested on the Spider 1.0 dev set: 1,034 questions about 20 database
 | PostgreSQL safety check | **11,312** queries tested, **0** writes and **0** unlisted functions allowed |
 
 These are dev-set scores, because the Spider test set is not public. Each setting was trained once, so small differences, such as rank 8 against rank 16, are not meaningful. The final checkpoint was always used, a rule set before training, so the dev set never picked the model. All predictions, scores, and manifests are in [`results/`](results/).
+
+## The Agent
+
+The agent is a small [LangGraph](https://github.com/langchain-ai/langgraph) loop around three read-only tools:
+
+```mermaid
+flowchart LR
+    Q[Question] --> S[list_tables<br/>describe_schema]
+    S --> W[Fine-tuned model<br/>writes the SQL]
+    W --> R[run_readonly_query]
+    R -->|rows| A[Answer]
+    R -->|error, up to 3 times| F[Base model<br/>fixes the SQL]
+    F --> R
+```
+
+The fine-tuned model only learned to write SQL, so the base model fixes the failed queries. One vLLM server holds both. When a column does not exist, the tool also says which table has it, or which names are close.
+
+All three runs used the 1,034 dev questions, the same vLLM server, and one laptop GPU (RTX 5070, 8 GB):
+
+| Version | Execution (EX) | Test-suite (TS) |
+|---|---|---|
+| One try, no fixing | 75.0% (775) | 69.0% (713) |
+| **Agent** | **76.7% (793)** | **70.3% (727)** |
+| Agent, base model picks the tables | 75.0% (776) | 69.3% (717) |
+
+- **Fixing errors helps.** The first query failed on 88 questions. After fixing, 41 ran and 19 were right. Between the two runs, 19 questions became right and 1 became wrong.
+- **The limit is wrong answers that still run.** The agent only reacts to errors, and most wrong queries return rows without one.
+- **Picking tables does not help.** In the last version, the base model chooses every tool call. It made the right call 97.7% of the time (3,062 of 3,134) and described every table the correct query needs for 97.0% of the questions. It still lost what fixing had gained, so the agent reads every table by default. `--pick-tables` turns this version on.
+
+A call counts as right if it comes in the right order (list, describe, run) and its input is accepted. Its record is in [`agent-pick-tables/`](results/runs/agent-pick-tables/).
+
+The hints, the prompt for fixing, and the retry settings were chosen on training questions. Reading every table was made the default after seeing the dev scores above. A check on 300 training questions with the base model pointed the same way (217 against 211 right).
+
+### Running the agent
+
+Start vLLM on a machine with a GPU, then ask a question:
+
+```bash
+vllm serve Qwen/Qwen2.5-Coder-1.5B-Instruct --revision 2e1fd397ee46e1388853d2af2c993145b0f1098a \
+  --served-model-name base --dtype half --generation-config vllm --max-model-len 4096 \
+  --enable-lora --lora-modules sql-r16=artifacts/runs/qlora-r16/adapter \
+  --enable-auto-tool-choice --tool-call-parser hermes --host 127.0.0.1 --port 8011
+
+uv sync --extra serve --extra agent
+uv run python -m text2sql.agent "How many dog pets are raised by female students?" --db pets_1
+```
+
+To repeat the test, run `scripts/run_agent.py`, then `scripts/score.py` on the folder it makes. Add `--max-fixes 0` for one try. `scripts/score_tools.py` scores the tool calls. Every query, error, and fix is saved in [`results/runs/agent/`](results/runs/agent/).
 
 ## Error Analysis
 
@@ -215,7 +264,8 @@ The other Spider queries failed in PostgreSQL for reasons that have nothing to d
 | SQL safety | sqlglot, pglast, SQLite (read-only), PostgreSQL 18 in Docker | Allows only one read-only `SELECT` |
 | API and demo | FastAPI, Pydantic, Uvicorn, HTML, CSS, JavaScript | Serves the model and the demo page |
 | Serving | vLLM, PyTorch DDP, httpx, Kaggle T4 GPUs | Serves many requests at once and measures speed |
-| AI agent access | MCP Python SDK | Lets AI agents ask for SQL without running it |
+| Agent | LangGraph | Reads the schema, runs the SQL, and fixes errors |
+| AI agent access | MCP Python SDK | Offers the model and the read-only database tools to AI agents |
 | Quality | GitHub Actions, pytest, Ruff, uv | Tests and linting on every push |
 
 ## Data
@@ -270,7 +320,7 @@ cd text2sql
 ### 2. Install the packages
 
 ```bash
-uv sync --extra model --extra serve --extra dev --extra postgres --extra mcp
+uv sync --extra model --extra serve --extra dev --extra postgres --extra mcp --extra agent
 uv run python scripts/fetch_evaluator.py
 ```
 
@@ -345,7 +395,7 @@ uv run python scripts/check_harness.py
 uv run python scripts/bench_api.py
 ```
 
-There are 187 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
+There are 231 tests. They use small built-in databases, so they need no Spider data and no model. The scoring tests need the evaluator from step 2, and 6 tests of the PostgreSQL query runner run only while the test database from step 6 is up. CI runs Ruff and every test on each push. The scoring check (`check_harness.py`) takes about 25 minutes, and the latency test (`bench_api.py`) needs the trained adapter.
 
 ## API
 
@@ -361,7 +411,7 @@ Full details are at http://127.0.0.1:8000/docs while the API is running.
 
 ## Using It from an AI Agent
 
-[Model Context Protocol](https://modelcontextprotocol.io/) (MCP) is a standard way for AI agents to call outside programs. This project includes a small MCP server that offers one function:
+[Model Context Protocol](https://modelcontextprotocol.io/) (MCP) is a standard way for AI agents to call outside programs. This project includes two small MCP servers. The first one writes SQL:
 
 | Function | Input | Output |
 |---|---|---|
@@ -384,13 +434,38 @@ Add `"--base"` to the end of `args` to use the base model. The model loads on th
 
 `scripts/mcp_demo.py` is a small example agent. It starts the server, asks two questions, reads each SQL, and runs it itself on a read-only copy of the database. Its record is in [`mcp_demo.json`](results/mcp_demo.json): the server returned `"executed": false` both times, and the agent's own read-only runs returned 6 singers and 10 countries.
 
+### Database tools
+
+A second MCP server gives any MCP client the same tools the project's own agent uses. It needs no model and no GPU:
+
+| Function | Input | Output |
+|---|---|---|
+| `list_tables` | A database name | Its tables |
+| `describe_schema` | A database name and table names | Columns, types, and keys as `CREATE TABLE` statements |
+| `run_readonly_query` | A database name and one `SELECT` | Up to 100 rows, or the error and a hint for fixing it |
+
+This server does run SQL, but only after the safety check above, over a read-only connection, with a 5-second limit. Only the 20 dev databases can be used.
+
+```json
+{
+  "mcpServers": {
+    "text2sql-database": {
+      "command": "uv",
+      "args": ["run", "--directory", "/path/to/text2sql", "--extra", "serve", "--extra", "mcp",
+               "python", "-m", "text2sql.serving.mcp_database"]
+    }
+  }
+}
+```
+
 ## Project Structure
 
 ```text
 src/text2sql/data/        Spider loading, schema text, and training data
 src/text2sql/models/      Prompt, model loading, training, and generation
 src/text2sql/evaluation/  Official evaluator wrapper, SQL extraction, and error labels
-src/text2sql/serving/     FastAPI app, demo page, MCP server, and load-test client
+src/text2sql/agent/       LangGraph agent, database tools, error hints, and tool-call scores
+src/text2sql/serving/     FastAPI app, demo page, MCP servers, and load-test client
 src/text2sql/pgfuzz/      PostgreSQL test database and test queries
 scripts/                  Data, training, generation, scoring, and analysis steps
 configs/                  Settings for each run and for the API
@@ -414,6 +489,7 @@ The project was built step by step, from a trusted way to score SQL to a model s
 - [x] **API and demo page** — Write SQL, check it, and run it read-only.
 - [x] **PostgreSQL safety check** — Test a second safety check against PostgreSQL itself.
 - [x] **AI agent access** — Offer the model to AI agents through MCP, without running SQL.
+- [x] **Agent** — Read the schema, run the SQL, and fix errors, with tools offered over MCP.
 - [x] **Serving** — Serve with vLLM, test under load, and compare with the project's API.
 - [ ] **CPU version** — Convert the model for llama.cpp, so it runs without a GPU.
 
@@ -437,7 +513,7 @@ Possible next steps:
 
 The API has no login, so it listens only on `127.0.0.1`. Keep it off the public internet. It collects no personal data, and questions and query results never leave your computer. Its only download is the model weights from Hugging Face, the first time it starts.
 
-Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. In those notebooks, vLLM listens only on `127.0.0.1`, and the adapters are loaded when it starts, never while it runs. The MCP server talks only to the program that starts it, through standard input and output, and it never runs SQL. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
+Kaggle runs use a private dataset and private notebooks, and no keys are stored in this repository. In those notebooks, vLLM listens only on `127.0.0.1`, and the adapters are loaded when it starts, never while it runs. The MCP servers talk only to the program that starts them, through standard input and output. The model server never runs SQL, and the database server runs only a `SELECT` that passes the safety check. An AI agent that uses it sends the rows it reads to its own model provider. The PostgreSQL test database listens only on `127.0.0.1` and uses new random passwords each time. They are saved in `artifacts/`, which is not stored in Git.
 
 ## Author
 

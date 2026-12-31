@@ -38,6 +38,10 @@ postgres = [
     "pglast>=8.7,<9",
     "psycopg[binary]>=3.3,<4",
 ]
+agent = [
+    "langgraph>=1.0,<2",
+    "httpx>=0.27,<1",
+]
 mcp = [
     "mcp>=2.3,<3",
 ]
