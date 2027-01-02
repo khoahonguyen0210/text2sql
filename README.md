@@ -254,6 +254,14 @@ The check was tested against PostgreSQL 18 itself. A test database in Docker hol
 
 The other Spider queries failed in PostgreSQL for reasons that have nothing to do with safety, mostly because SQLite is less strict about `GROUP BY` and types. The full summary is in [`project.json`](results/guardfuzz/project.json).
 
+## Upstream Work
+
+The same question, "can this SQL only read?", also matters in Amazon's Postgres MCP server, which lets AI agents query a database. Its read-only guard is compared with a real PostgreSQL server, but that comparison never ran one function that PostgreSQL itself allows in a read-only transaction, `gin_clean_pending_list()`. Only the guard blocks it.
+
+| Project | Link | Status |
+|---|---|---|
+| awslabs/mcp | Pull request [#5170](https://github.com/awslabs/mcp/pull/5170), which adds the missing check and 3 unit tests | Open |
+
 ## Technology Stack
 
 | Component | Technology | Purpose |
